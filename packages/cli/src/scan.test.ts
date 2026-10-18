@@ -213,6 +213,8 @@ describe('gpm hook', () => {
       for (let i = 0; i < 100 && !existsSync(report); i++)
         await new Promise((r) => setTimeout(r, 200));
       expect(existsSync(report)).toBe(true);
+      // Let the background scan and report finish before the folder is removed.
+      await new Promise((r) => setTimeout(r, 2000));
     },
     30_000,
   );

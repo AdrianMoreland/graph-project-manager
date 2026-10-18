@@ -27,7 +27,7 @@ Finding = {
 
 **Fingerprint.** `hash(ruleId + canonical key)` where the key is built only from entity IDs and rule parameters, never line numbers, so a finding survives edits elsewhere in a file. Cycles: sorted member IDs. Boundary: rule id + from entity + to entity. The key definition is part of each detector's declaration and is tested.
 
-**Lifecycle (derived against `gpm.baseline.json`).** `new` = fingerprint absent from the baseline · `existing` = present in both · `resolved` = in baseline, absent now · `regressed` = previously resolved (marked in baseline history) and present again. The baseline stores fingerprints, rule id and severity only (OD5). Suppression and accepted-risk expiry arrive in M9.
+**Lifecycle (derived against `gpm.baseline.json`, implemented in M6).** `new` = fingerprint absent from the baseline · `existing` = present in both · `resolved` = in baseline, absent now · `regressed` = previously resolved (marked in baseline history) and present again. The baseline stores fingerprints, rule id and severity only (OD5). Suppression and accepted-risk expiry arrive in M9.
 
 **CI semantics (`gpm check`).** Exit 0: no `new` finding at or above the configured severity and analysis complete. Exit 1: such findings exist. Exit 2: analysis incomplete or failed (unparsable project, schema mismatch). Output has a human and a JSON form.
 
@@ -91,3 +91,9 @@ Rules live in `gpm.config.json` under `boundaries`. Groups name folders; the lon
 - `public-api`: a file in one package may import another package's files only through that package's entry file (`src/index.*` or `index.*`, or `entries` per package name). Packages without an entry file are skipped.
 
 A rule that names an undefined group stops the scan with the rule's position. One finding is produced per violating pair of files (or file and package), with every import that causes it as evidence; its fingerprint ignores line numbers. Both rule IDs are `boundary/forbidden-dependency` (forbid and allow-only) and `boundary/deep-import` (public-api).
+
+## Baseline and gate
+
+`gpm baseline update` scans, then writes `gpm.baseline.json`: the commit it was taken at, one entry per finding (fingerprint, rule, severity, title), and the internal package dependencies as `from>to`. It holds no timestamps and is sorted, so updating it twice gives the same bytes. A finding is **new** when its fingerprint is not in the baseline, **existing** when it is, and a baseline entry that no longer occurs is **resolved**. After a resolved entry is dropped by the next update, the same finding returning is new again; there is no separate "regressed" state.
+
+`gpm check [--fail-on error|warning] [--json]` scans and compares. Exit 0: no new finding at or above the threshold. Exit 1: there is one. Exit 2: no verdict, because the scan found no source files, could not read some, the config or baseline is damaged. Unresolved imports are reported but do not change the exit code.

@@ -72,29 +72,13 @@ export function summarise(findings: Finding[]): string {
   return `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}`;
 }
 
-/** `gpm scan [path]`: read the repository once and write the snapshot. Exit 0 on success, 2 on bad input. */
-export async function scanCommand(args: string[], io: Io): Promise<number> {
-  let positionals: string[];
-  try {
-    ({ positionals } = parseArgs({ args, allowPositionals: true, options: {} }));
-  } catch (error) {
-    io.err(`${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm scan [path]\n`);
-    return 2;
-  }
-  if (positionals.length > 1) {
-    io.err('Usage: gpm scan [path]\n');
-    return 2;
-  }
-  const root = resolve(io.cwd(), positionals[0] ?? '.');
-  if (!existsSync(root)) {
-    io.err(`Cannot find ${root}\n`);
-    return 2;
-  }
+/** Reads the repository and writes `latest.json` plus a snapshot named after the commit. */
+export async function performScan(
+  root: string,
+): Promise<{ snapshot: Snapshot; started: number } | { error: string }> {
+  if (!existsSync(root)) return { error: `Cannot find ${root}` };
   const config = readConfig(root);
-  if (!config.ok) {
-    io.err(`${config.reason}\n`);
-    return 2;
-  }
+  if (!config.ok) return { error: config.reason };
 
   const started = Date.now();
   const extraction = await extract({ root, exclude: config.exclude });
@@ -109,7 +93,29 @@ export async function scanCommand(args: string[], io: Io): Promise<number> {
   const named = `${SNAPSHOT_DIR}/${short}${revision.dirty ? '-dirty' : ''}.json`;
   writeSnapshot(join(root, LATEST), snapshot);
   writeSnapshot(join(root, named), snapshot);
+  return { snapshot, started };
+}
 
+/** `gpm scan [path]`: read the repository once and write the snapshot. Exit 0 on success, 2 on bad input. */
+export async function scanCommand(args: string[], io: Io): Promise<number> {
+  let positionals: string[];
+  try {
+    ({ positionals } = parseArgs({ args, allowPositionals: true, options: {} }));
+  } catch (error) {
+    io.err(`${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm scan [path]\n`);
+    return 2;
+  }
+  if (positionals.length > 1) {
+    io.err('Usage: gpm scan [path]\n');
+    return 2;
+  }
+  const root = resolve(io.cwd(), positionals[0] ?? '.');
+  const scanned = await performScan(root);
+  if ('error' in scanned) {
+    io.err(`${scanned.error}\n`);
+    return 2;
+  }
+  const { snapshot, started } = scanned;
   const analysis = analyzeRepository(root, snapshot);
   if ('error' in analysis) {
     io.err(`${analysis.error}\n`);

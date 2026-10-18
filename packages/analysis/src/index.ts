@@ -8,3 +8,5 @@ export { DEEP_IMPORT_RULE, FORBIDDEN_RULE, detectBoundaries, groupOf } from './b
 export type { BoundaryResult } from './boundaries.js';
 export { analyzeSnapshot } from './analyze.js';
 export type { Analysis } from './analyze.js';
+export { compareToBaseline, createBaseline, packageDependencies } from './baseline.js';
+export type { Comparison } from './baseline.js';

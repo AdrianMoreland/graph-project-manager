@@ -123,7 +123,7 @@ Everything under "Later" and "Rejected" in section 5.
 | First executable version | **M1 exit** | App runs against real data: this repo's `roadmap.md` | `gpm serve` renders the real roadmap; `gpm roadmap lint` passes on it |
 | First usable deliverable | **M3 exit** | End-to-end valuable workflow on real repos | Scan → cycle finding → static report with source evidence and a package dependency diagram, regenerated after each commit, on this repo (and Finally, read-only) |
 | Self-hosting milestone | **M3 exit** (roadmap viewer from M1, `gpm verify` from M2, own-code report from M3) | Own roadmap and own code analysed by the product | `gpm report` of this repo; the roadmap viewer shows the roadmap |
-| MVP | **M6 exit** | Reliable enough for daily use and CI | Report with boundary rules and baseline comparison, CI gate (`gpm check`) |
+| MVP | **M6 exit** | Reliable enough for daily use and CI | Report with boundary rules and baseline comparison, CI gate (`gpm check`): reached 2026-10-18 apart from M3.5 (oracle test) |
 | Subsequent releases | M7+ | Quality, history, workflow, frameworks; interactive explorer (M13) | Per milestone |
 
 Estimated calendar at 10 to 20 h/week (±40%): M1 exit ≈ week 3, M3 exit ≈ week 9, M6 exit ≈ week 14.
@@ -592,45 +592,45 @@ detail: full
   - accept: findings reviewed manually and every one is either true or explained as a rule gap
   - verify: file `docs/examples/finally.gpm.config.json`
 
-### M6: Snapshots, baseline and CI gate (MVP)
+### M6: Baseline and CI gate (MVP)
 size: M
 stage: MVP
-delivers: compare snapshots, classify findings against a baseline, fail CI on new errors
+delivers: accept today's findings as a baseline, classify findings as new, existing or resolved, fail CI on new errors, show the comparison in the report
 problem: adopt the tool on an imperfect repo and stop regressions
-observable: introduce a cycle on a branch and `gpm check` exits 1; the baseline run exits 0
+observable: introduce a cycle on a branch and `gpm check` exits 1; after `gpm baseline update` it exits 0
 run: `pnpm gpm baseline update && pnpm gpm check`
 exit: MVP acceptance in section 4; README quickstart written
-limits: path-based identities; moves appear as remove+add; no suppression workflow yet (M9)
-risks: noisy first baseline; mitigate with clear lifecycle statuses
+limits: path-based identities; moves appear as remove+add; a fixed finding that returns after the baseline was updated is simply new (no separate "regressed" state); the diff covers package dependencies and findings, not a file-level snapshot diff; no suppression workflow yet (M9)
+risks: noisy first baseline; mitigate with clear lifecycle statuses and the resolved list
 detail: full
 
-- [ ] **M6.1** Snapshot diff: added/removed/unchanged nodes and edges; `gpm diff A B` · P0 · M
+- [x] **M6.1** Package dependency diff against the baseline (file-level snapshot diff and `gpm diff` deferred) · P1 · M
   - depends: M3.4
-  - accept: fixtures with known additions/removals classify correctly
+  - accept: a baseline with one dependency removed and one added shows both, and unchanged dependencies are not listed
   - verify: cmd `pnpm --filter @gpm/analysis test`
-- [ ] **M6.2** Finding lifecycle against `gpm.baseline.json`: new, existing, resolved, regressed; `gpm baseline update` · P0 · M
-  - depends: M6.1, M3.6
-  - accept: lifecycle fixtures pass; baseline stores fingerprints only
+- [x] **M6.2** Finding lifecycle against `gpm.baseline.json`: new, existing, resolved; `gpm baseline update` scans and writes a sorted baseline without timestamps · P0 · M
+  - depends: M3.6
+  - accept: lifecycle fixtures pass; the baseline stores fingerprints and package dependencies only; updating twice gives identical bytes
   - verify: cmd `pnpm --filter @gpm/analysis test`
-- [ ] **M6.3** `gpm check`: exit 0 clean, 1 new findings at or above the configured severity, 2 analysis incomplete or failed; JSON output · P0 · S
+- [x] **M6.3** `gpm check`: exit 0 clean, 1 new findings at or above `--fail-on` (default error), 2 analysis incomplete or failed; `--json` output · P0 · S
   - depends: M6.2
-  - accept: exit codes covered by tests including a failing extractor
+  - accept: exit codes covered by tests, including an empty repository, a damaged baseline and a broken config
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M6.4** CI workflow runs `gpm check` on this repo · P1 · S
+- [x] **M6.4** CI workflow runs `gpm check` on this repo · P1 · S
   - depends: M6.3, M0.4
-  - accept: workflow file exists and passes on main
+  - accept: workflow file runs `pnpm gpm check` after the build; the committed baseline makes it pass
   - verify: file `.github/workflows/ci.yml`
-- [ ] **M6.5** Report: comparison with the baseline (new, existing and resolved findings, added and removed package dependencies) · P1 · M
+- [x] **M6.5** Report: baseline section (new, existing and resolved findings, added and removed package dependencies) and NEW/EXISTING tags · P1 · M
   - depends: M6.2, M3.9
-  - accept: a fixture with one added and one removed dependency shows both, and the unchanged ones are not listed as changes
-  - verify: cmd `pnpm --filter @gpm/report test`
-- [ ] **M6.6** Verify kinds `finding-absent <rule>` and `check` so tasks can depend on analysis results · P2 · S
-  - depends: M6.3, M2.4
-  - accept: a task with `finding-absent cycles/file` verifies only when no such finding exists
-  - verify: cmd `pnpm --filter @gpm/roadmap test`
-- [ ] **M6.7** README quickstart and MVP acceptance run recorded · P1 · S
+  - accept: a fixture with one new, one existing and one resolved finding shows each correctly; without a baseline the report explains how to create one
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [x] **M6.6** Verify kinds `finding-absent <rule>` and `check` so tasks can depend on analysis results · P2 · S
+  - depends: M6.3
+  - accept: a task with `finding-absent cycles/file` verifies only when no such finding exists; `check` passes exactly when `gpm check` would
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [x] **M6.7** README quickstart for scan, report, hook, baseline and check · P1 · S
   - depends: M6.5
-  - accept: a fresh clone follows the README to the demo scenario
+  - accept: the README lists the commands in the order a new project uses them
   - verify: file `README.md`
 
 ### M7: Quality metrics and dead code

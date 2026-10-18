@@ -6,6 +6,7 @@ import { analyzeSnapshot } from '@gpm/analysis';
 import type { Snapshot } from '@gpm/model';
 import { excerptKey, makeExcerpt, renderReport, type Excerpt } from '@gpm/report';
 import type { Io } from './io.js';
+import { compareRepository } from './baseline.js';
 import { loadLatest, readConfig, summarise } from './scan.js';
 import { getVersion } from './version.js';
 
@@ -61,9 +62,16 @@ export function reportCommand(args: string[], io: Io): number {
     return 2;
   }
   const { findings, violationsPerRule } = analyzeSnapshot(loaded.snapshot, config.boundaries);
+  const compared = compareRepository(root, loaded.snapshot);
+  if ('error' in compared) {
+    io.err(`${compared.error}
+`);
+    return 2;
+  }
   const html = renderReport({
     snapshot: loaded.snapshot,
     findings,
+    baseline: { present: compared.hasBaseline, comparison: compared.comparison },
     ...(config.boundaries ? { rules: { boundaries: config.boundaries, violationsPerRule } } : {}),
     excerpts: collectExcerpts(
       root,

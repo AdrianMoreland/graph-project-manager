@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "commit": "9f1abe26c6ac2aa228406b966b3b71119b6018c5",
+  "findings": [],
+  "dependencies": [
+    "pkg:@gpm/analysis>pkg:@gpm/model",
+    "pkg:@gpm/cli>pkg:@gpm/analysis",
+    "pkg:@gpm/cli>pkg:@gpm/extractor-ts",
+    "pkg:@gpm/cli>pkg:@gpm/model",
+    "pkg:@gpm/cli>pkg:@gpm/report",
+    "pkg:@gpm/cli>pkg:@gpm/roadmap",
+    "pkg:@gpm/e2e>pkg:@gpm/cli",
+    "pkg:@gpm/extractor-ts>pkg:@gpm/model",
+    "pkg:@gpm/report>pkg:@gpm/analysis",
+    "pkg:@gpm/report>pkg:@gpm/model",
+    "pkg:@gpm/roadmap>pkg:@gpm/model",
+    "pkg:@gpm/web>pkg:@gpm/model"
+  ]
+}

@@ -82,3 +82,5 @@ export {
   validateBoundaries,
 } from './config.js';
 export type { Boundaries, BoundaryRule, GpmConfig } from './config.js';
+export { baselineFile, baselineFinding } from './baseline.js';
+export type { BaselineFile, BaselineFinding } from './baseline.js';

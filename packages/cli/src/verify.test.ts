@@ -77,10 +77,11 @@ describe('gpm verify', () => {
   it('--all runs every task that has checks, and a failure fails the run', async () => {
     const { code, out } = await run(['--all']);
     expect(code).toBe(1);
-    expect(out).toContain('2 passed, 1 failed, 1 skipped');
+    // M1.4's `check` now runs the real gate on a folder with no source files, which gives no verdict.
+    expect(out).toContain('2 passed, 2 failed, 0 skipped');
     expect(out).not.toContain('M1.3'); // no checks: silent under --all
     const byTask = new Map(results().results.map((r) => [`${r.taskId}:${r.status}`, true]));
-    expect(byTask.has('M1.4:skipped')).toBe(true);
+    expect(byTask.has('M1.4:failed')).toBe(true);
   });
 
   it('says so when a named task has no checks, and does not fail', async () => {

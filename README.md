@@ -19,5 +19,7 @@ pnpm turbo run build
 pnpm gpm scan .          # read the repository
 pnpm gpm report .        # write .gpm/report/index.html (open it in a browser)
 pnpm gpm hook install    # keep the report current after every commit
+pnpm gpm baseline update # accept today's findings (commit gpm.baseline.json)
+pnpm gpm check           # exit 1 on findings that are not in the baseline (use in CI)
 pnpm gpm serve           # roadmap viewer at http://127.0.0.1:4747
 ```

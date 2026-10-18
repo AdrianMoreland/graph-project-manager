@@ -3,6 +3,7 @@ import {
   analyzePackages,
   buildMatrix,
   collapsePackages,
+  type Comparison,
   type PackageGraph,
 } from '@gpm/analysis';
 import type { Boundaries, Finding, Limitation, Snapshot } from '@gpm/model';
@@ -19,6 +20,8 @@ export interface ReportInput {
   excerpts: ReadonlyMap<string, Excerpt>;
   /** The configured boundary rules and how many violations each has; absent when none are configured. */
   rules?: { boundaries: Boundaries; violationsPerRule: number[] };
+  /** Findings and package dependencies compared with `gpm.baseline.json`. */
+  baseline?: { present: boolean; comparison: Comparison };
   /** Passed in so the renderer has no hidden clock. */
   generatedAt: string;
   toolVersion: string;
@@ -158,6 +161,13 @@ function excerptHtml(e: Excerpt | undefined): string {
 
 function findingHtml(f: Finding, index: number, input: ReportInput): string {
   const isCycle = f.ruleId.startsWith('cycles/');
+  const baseline = input.baseline;
+  const lifecycle =
+    baseline && baseline.present
+      ? baseline.comparison.new.some((n) => n.fingerprint === f.fingerprint)
+        ? 'NEW'
+        : 'EXISTING'
+      : '';
   const spec = isCycle ? cycleDiagramSpec(f, index) : relationDiagramSpec(f, index);
   const drawing = spec ? renderDiagram(spec).svg : '';
   const shown = spec ? spec.nodes.length : 0;
@@ -169,7 +179,7 @@ function findingHtml(f: Finding, index: number, input: ReportInput): string {
     })
     .join('');
   return `<article class="finding" id="${esc(f.id)}">
-<header><span class="tag ${f.severity}">${esc(f.severity.toUpperCase())}</span><span class="rule-id">${esc(f.ruleId)}</span><h3>${esc(f.title)}</h3></header>
+<header><span class="tag ${f.severity}">${esc(f.severity.toUpperCase())}</span>${lifecycle ? `<span class="tag life">${lifecycle}</span>` : ''}<span class="rule-id">${esc(f.ruleId)}</span><h3>${esc(f.title)}</h3></header>
 <p>${esc(f.explanation)}</p>
 ${drawing ? `<div class="diagram">${drawing}</div>` : isCycle ? '<p class="note">This cycle is too large to draw; the path above lists it.</p>' : ''}
 ${more > 0 ? `<p class="note">The shortest cycle is shown. ${plural(more, 'more member')} of the same strongly connected group: ${esc(f.affected.map((a) => a.replace(/^(file|pkg):/, '')).join(', '))}.</p>` : ''}
@@ -199,6 +209,22 @@ function limitationsHtml(limitations: Limitation[]): string {
   const rest = limitations.length - MAX_LIMITATIONS_SHOWN;
   return `<table><thead><tr><th>Count</th><th>What could not be understood</th></tr></thead><tbody>${summary}</tbody></table>
 <details><summary>${limitations.length > MAX_LIMITATIONS_SHOWN ? `First ${MAX_LIMITATIONS_SHOWN} of ${limitations.length}` : `All ${limitations.length}`}</summary><table><thead><tr><th>Where</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table>${rest > 0 ? `<p class="note">${rest} more are in the snapshot file.</p>` : ''}</details>`;
+}
+
+function baselineHtml(baseline: ReportInput['baseline']): string {
+  if (!baseline) return '';
+  if (!baseline.present) {
+    return '<p class="note">There is no baseline file, so every finding counts as new. <code>gpm baseline update</code> accepts the current findings and package dependencies as the starting point; after that only new problems fail <code>gpm check</code>.</p>';
+  }
+  const c = baseline.comparison;
+  const list = (items: string[]) =>
+    items.length === 0 ? '' : `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+  const dep = (d: string) => `<code>${esc(d.replaceAll('pkg:', '').replace('>', ' → '))}</code>`;
+  return `<p><strong>${c.new.length}</strong> new, <strong>${c.existing.length}</strong> existing (accepted), <strong>${c.resolved.length}</strong> resolved since the baseline.</p>
+${c.resolved.length > 0 ? `<h4>Resolved</h4>${list(c.resolved.map((r) => `${esc(r.severity.toUpperCase())} <span class="rule-id">${esc(r.ruleId)}</span> ${esc(r.title)}`))}<p class="note">Run <code>gpm baseline update</code> to drop these from the baseline.</p>` : ''}
+${c.addedDependencies.length > 0 ? `<h4>Package dependencies added</h4>${list(c.addedDependencies.map(dep))}` : ''}
+${c.removedDependencies.length > 0 ? `<h4>Package dependencies removed</h4>${list(c.removedDependencies.map(dep))}` : ''}
+${c.addedDependencies.length + c.removedDependencies.length === 0 ? '<p class="note">Package dependencies are unchanged since the baseline.</p>' : ''}`;
 }
 
 function rulesHtml(rules: ReportInput['rules']): string {
@@ -272,7 +298,7 @@ export function renderReport(input: ReportInput): string {
 <p class="eyebrow">Architecture report</p>
 <h1>${esc(s.repository.name)}</h1>
 <p class="meta">revision ${esc(s.revision.commit.slice(0, 7))}${s.revision.dirty ? ' + uncommitted changes' : ''} · scanned ${esc(s.createdAt)} · TypeScript ${esc(s.tool.typescript)}</p>
-<nav class="jump" aria-label="Sections"><a href="#findings">Findings</a><a href="#rules">Rules</a><a href="#packages">Package graph</a><a href="#matrix">Matrix</a><a href="#coverage">Coverage</a></nav>
+<nav class="jump" aria-label="Sections"><a href="#findings">Findings</a><a href="#baseline">Baseline</a><a href="#rules">Rules</a><a href="#packages">Package graph</a><a href="#matrix">Matrix</a><a href="#coverage">Coverage</a></nav>
 <div class="cards">
 <div class="card"><div class="n">${errors + warnings === 0 ? '0' : `${errors} / ${warnings}`}</div><div class="l">${errors + warnings === 0 ? 'Findings' : 'Errors / warnings'}</div></div>
 <div class="card"><div class="n">${packages.length}</div><div class="l">Packages · ${files.length} source files</div></div>
@@ -281,6 +307,9 @@ export function renderReport(input: ReportInput): string {
 
 <h2 id="findings">Findings</h2>
 ${findingsBody}
+
+<h2 id="baseline">Baseline</h2>
+${baselineHtml(input.baseline)}
 
 <h2 id="rules">Rules</h2>
 ${rulesHtml(input.rules)}

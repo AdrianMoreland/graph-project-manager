@@ -17,6 +17,8 @@ pnpm gpm verify --all                      # run roadmap verify checks (from M2)
 pnpm gpm scan .                            # read this repo into .gpm/snapshots/latest.json (from M3)
 pnpm gpm report .                          # write .gpm/report/index.html, a static page (from M3)
 pnpm gpm hook install                      # regenerate the report after every commit (from M3)
+pnpm gpm baseline update                   # accept today's findings; commit gpm.baseline.json (from M6)
+pnpm gpm check                             # CI gate: exit 1 on findings not in the baseline (from M6)
 pnpm gpm check                             # CI gate (from M6)
 ```
 

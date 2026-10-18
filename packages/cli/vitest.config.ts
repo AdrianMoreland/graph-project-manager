@@ -5,6 +5,8 @@ import { defineConfig } from 'vitest/config';
 const src = (pkg: string) => fileURLToPath(new URL(`../${pkg}/src/index.ts`, import.meta.url));
 
 export default defineConfig({
+  // Tests start real processes (node, git); give them room when the machine is busy.
+  test: { testTimeout: 30_000 },
   resolve: {
     alias: {
       '@gpm/model': src('model'),

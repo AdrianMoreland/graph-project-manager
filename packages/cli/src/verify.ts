@@ -4,6 +4,7 @@ import { checkKey, type CheckResult, type RoadmapTask, type VerifySpec } from '@
 import {
   VERIFICATION_PATH,
   buildResult,
+  type CheckOutcome,
   mergeResults,
   parseRoadmap,
   readRepoState,
@@ -11,7 +12,9 @@ import {
   runCheck,
   writeVerification,
 } from '@gpm/roadmap';
+import { checkCommand } from './baseline.js';
 import type { Io } from './io.js';
+import { analyzeRepository, performScan } from './scan.js';
 
 const USAGE = 'Usage: gpm verify <task-id...|--all> [--roadmap file] [--timeout ms]\n';
 
@@ -25,6 +28,54 @@ function describe(spec: VerifySpec): string {
         ? `file ${spec.path}`
         : checkKey(spec).replace(':', ' ');
   return text.length > 90 ? `${text.slice(0, 87)}...` : text;
+}
+
+/**
+ * `finding-absent <rule>` and `check` need analysis, so they scan the repository first (the same
+ * scan `gpm check` does). `finding-absent` passes when no finding of the rule exists at all;
+ * `check` passes when `gpm check` would exit 0.
+ */
+async function analysisCheck(
+  spec: Extract<VerifySpec, { kind: 'finding-absent' | 'check' }>,
+  root: string,
+  io: Io,
+): Promise<CheckOutcome> {
+  const started = Date.now();
+  const done = (
+    status: 'passed' | 'failed',
+    outputTail: string,
+    exitCode: number | null = null,
+  ): CheckOutcome => ({
+    status,
+    exitCode,
+    timedOut: false,
+    durationMs: Date.now() - started,
+    outputTail,
+  });
+
+  if (spec.kind === 'check') {
+    let out = '';
+    const code = await checkCommand([root], {
+      ...io,
+      out: (t) => (out += t),
+      err: (t) => (out += t),
+    });
+    return done(code === 0 ? 'passed' : 'failed', out.trim(), code);
+  }
+  const scanned = await performScan(root);
+  if ('error' in scanned) return done('failed', scanned.error);
+  const analysis = analyzeRepository(root, scanned.snapshot);
+  if ('error' in analysis) return done('failed', analysis.error);
+  const hits = analysis.findings.filter((f) => f.ruleId === spec.ruleId);
+  return hits.length === 0
+    ? done('passed', `no ${spec.ruleId} findings`)
+    : done(
+        'failed',
+        hits
+          .map((f) => `${f.severity}: ${f.title}`)
+          .slice(0, 10)
+          .join('\n'),
+      );
 }
 
 /**
@@ -103,10 +154,13 @@ export async function verifyCommand(args: string[], io: Io): Promise<number> {
       continue;
     }
     for (const spec of task.verify) {
-      const outcome = await runCheck(spec, {
-        cwd: root,
-        ...(timeoutMs ? { timeoutMs } : {}),
-      });
+      const outcome =
+        spec.kind === 'finding-absent' || spec.kind === 'check'
+          ? await analysisCheck(spec, root, io)
+          : await runCheck(spec, {
+              cwd: root,
+              ...(timeoutMs ? { timeoutMs } : {}),
+            });
       counts[outcome.status] += 1;
       const detail =
         outcome.status === 'failed'

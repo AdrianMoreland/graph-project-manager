@@ -47,6 +47,7 @@ nav.jump { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 8px; font:
 .tag { font: 600 10px ${MONO}; letter-spacing: 0.1em; padding: 1px 6px; border-radius: 2px; border: 1px solid ${COLOR.ink}; }
 .tag.error { color: ${COLOR.ink}; background: ${COLOR.paper2}; }
 .tag.warning { border-style: dashed; color: ${COLOR.muted}; border-color: ${COLOR.muted}; }
+.tag.life { border-color: ${COLOR.accent}; color: ${COLOR.ink}; background: ${COLOR.accentTint}; }
 .rule-id { font: 400 12px ${MONO}; color: ${COLOR.muted}; }
 ol.evidence { padding-left: 1.2rem; margin: 6px 0; }
 ol.evidence li { margin: 0 0 10px; }
