@@ -1,0 +1,129 @@
+{
+  "milestones": [
+    {
+      "id": "M0",
+      "title": "Skeleton",
+      "detail": "full",
+      "tasks": [
+        {
+          "id": "M0.1",
+          "milestoneId": "M0",
+          "title": "Workspace",
+          "done": true,
+          "depends": [],
+          "verify": [
+            {
+              "kind": "cmd",
+              "command": "pnpm install --frozen-lockfile"
+            }
+          ],
+          "docs": [],
+          "line": 15,
+          "priority": "P0",
+          "size": "S",
+          "accept": "install succeeds"
+        },
+        {
+          "id": "M0.2",
+          "milestoneId": "M0",
+          "title": "Tooling with a · in the title",
+          "done": false,
+          "depends": [
+            "M0.1"
+          ],
+          "verify": [
+            {
+              "kind": "cmd",
+              "command": "pnpm turbo run lint test"
+            },
+            {
+              "kind": "file",
+              "path": "docs/ENGINEERING.md"
+            }
+          ],
+          "docs": [
+            "docs/ENGINEERING.md",
+            "docs/adr/0001.md"
+          ],
+          "line": 18,
+          "priority": "P1",
+          "size": "M",
+          "accept": "lint and tests run"
+        }
+      ],
+      "line": 8,
+      "size": "S",
+      "stage": "first executable version",
+      "delivers": "a green monorepo",
+      "exit": "full check passes"
+    },
+    {
+      "id": "M1",
+      "title": "Viewer",
+      "detail": "outline",
+      "tasks": [
+        {
+          "id": "M1.1",
+          "milestoneId": "M1",
+          "title": "Plain title without priority or size",
+          "done": false,
+          "depends": [
+            "M0.2",
+            "OD1"
+          ],
+          "verify": [],
+          "docs": [],
+          "line": 29,
+          "status": "blocked",
+          "blocked": "waiting for OD1"
+        },
+        {
+          "id": "M1.2",
+          "milestoneId": "M1",
+          "title": "Analysis-dependent checks",
+          "done": false,
+          "depends": [],
+          "verify": [
+            {
+              "kind": "finding-absent",
+              "ruleId": "cycles/file"
+            },
+            {
+              "kind": "check"
+            }
+          ],
+          "docs": [],
+          "line": 33,
+          "priority": "P2",
+          "status": "in-progress"
+        }
+      ],
+      "line": 25,
+      "size": "L"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "OD1",
+      "title": "Pick a CI host",
+      "done": false,
+      "blocks": [
+        "M0.2",
+        "M1.1"
+      ],
+      "docs": [
+        "docs/adr/0001.md"
+      ],
+      "line": 44
+    },
+    {
+      "id": "OD2",
+      "title": "Name the thing",
+      "done": true,
+      "blocks": [],
+      "docs": [],
+      "line": 47
+    }
+  ],
+  "issues": []
+}

@@ -392,11 +392,11 @@ limits: read-only; progress is declared only (no verification until M2); no anal
 risks: parser too strict or too loose for hand-edited markdown; mitigate with lint messages that say what to fix and where
 detail: full
 
-- [ ] **M1.1** Roadmap Zod schemas in `@gpm/model`: Milestone, Task, Decision, VerifySpec, ParseIssue · P0 · S
+- [x] **M1.1** Roadmap Zod schemas in `@gpm/model`: Milestone, Task, Decision, VerifySpec, ParseIssue · P0 · S
   - depends: M0.3
   - accept: schemas export inferred types; invalid shapes are rejected in tests
   - verify: cmd `pnpm --filter @gpm/model test`
-- [ ] **M1.2** Line-based parser for the `## Milestones` and `## Open decisions` sections returning typed data with source line numbers · P0 · M
+- [x] **M1.2** Line-based parser for the `## Milestones` and `## Open decisions` sections returning typed data with source line numbers · P0 · M
   - depends: M1.1
   - accept: golden fixtures parse to expected JSON; unknown keys, bad IDs and malformed tasks yield issues with line numbers, not exceptions
   - verify: cmd `pnpm --filter @gpm/roadmap test`

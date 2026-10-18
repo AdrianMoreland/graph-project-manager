@@ -1,0 +1,84 @@
+import { z } from 'zod';
+
+export const milestoneId = z.string().regex(/^M\d+$/, 'expected M<n>');
+export const taskId = z.string().regex(/^M\d+\.\d+$/, 'expected M<n>.<k>');
+export const decisionId = z.string().regex(/^OD\d+$/, 'expected OD<n>');
+/** Anything a task can depend on or a decision can block. */
+export const roadmapRef = z.union([milestoneId, taskId, decisionId]);
+
+export const priority = z.enum(['P0', 'P1', 'P2', 'P3']);
+export const taskSize = z.enum(['S', 'M', 'L']);
+export const taskStatus = z.enum(['in-progress', 'blocked', 'dropped']);
+export const detailLevel = z.enum(['full', 'outline']);
+
+export const verifySpec = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('cmd'), command: z.string().min(1) }),
+  z.object({ kind: z.literal('file'), path: z.string().min(1) }),
+  z.object({ kind: z.literal('finding-absent'), ruleId: z.string().min(1) }),
+  z.object({ kind: z.literal('check') }),
+]);
+
+const line = z.number().int().min(1);
+
+export const task = z.object({
+  id: taskId,
+  milestoneId,
+  title: z.string().min(1),
+  /** Declared state only: the checkbox. Verified state is separate evidence. */
+  done: z.boolean(),
+  priority: priority.optional(),
+  size: taskSize.optional(),
+  depends: z.array(roadmapRef),
+  accept: z.string().optional(),
+  verify: z.array(verifySpec),
+  docs: z.array(z.string().min(1)),
+  status: taskStatus.optional(),
+  blocked: z.string().optional(),
+  line,
+});
+
+export const milestone = z.object({
+  id: milestoneId,
+  title: z.string().min(1),
+  size: taskSize.optional(),
+  stage: z.string().optional(),
+  detail: detailLevel,
+  delivers: z.string().optional(),
+  problem: z.string().optional(),
+  observable: z.string().optional(),
+  run: z.string().optional(),
+  exit: z.string().optional(),
+  limits: z.string().optional(),
+  risks: z.string().optional(),
+  tasks: z.array(task),
+  line,
+});
+
+export const decision = z.object({
+  id: decisionId,
+  title: z.string().min(1),
+  done: z.boolean(),
+  blocks: z.array(roadmapRef),
+  docs: z.array(z.string().min(1)),
+  line,
+});
+
+export const parseIssue = z.object({
+  severity: z.enum(['error', 'warning']),
+  code: z.string().min(1),
+  message: z.string().min(1),
+  line,
+});
+
+export const roadmap = z.object({
+  milestones: z.array(milestone),
+  decisions: z.array(decision),
+  issues: z.array(parseIssue),
+});
+
+export type VerifySpec = z.infer<typeof verifySpec>;
+export type RoadmapTask = z.infer<typeof task>;
+export type RoadmapMilestone = z.infer<typeof milestone>;
+export type RoadmapDecision = z.infer<typeof decision>;
+export type ParseIssue = z.infer<typeof parseIssue>;
+export type Roadmap = z.infer<typeof roadmap>;

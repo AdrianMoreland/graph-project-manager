@@ -1,0 +1,116 @@
+[
+  {
+    "severity": "error",
+    "code": "task-outside-milestone",
+    "message": "task appears before any milestone heading",
+    "line": 3
+  },
+  {
+    "severity": "error",
+    "code": "bad-milestone-heading",
+    "message": "expected \"### M<n>: Title\"",
+    "line": 5
+  },
+  {
+    "severity": "error",
+    "code": "bad-size",
+    "message": "expected S, M or L",
+    "line": 8
+  },
+  {
+    "severity": "error",
+    "code": "bad-detail",
+    "message": "expected full or outline",
+    "line": 9
+  },
+  {
+    "severity": "error",
+    "code": "unknown-field",
+    "message": "unknown milestone field \"colour\"",
+    "line": 10
+  },
+  {
+    "severity": "error",
+    "code": "task-milestone-mismatch",
+    "message": "task M2.1 is under milestone M1",
+    "line": 13
+  },
+  {
+    "severity": "error",
+    "code": "bad-reference",
+    "message": "\"nonsense\" is not a milestone, task or decision ID",
+    "line": 14
+  },
+  {
+    "severity": "error",
+    "code": "bad-verify",
+    "message": "expected \"cmd `command`\", \"file path\", \"finding-absent rule\" or \"check\"",
+    "line": 15
+  },
+  {
+    "severity": "error",
+    "code": "bad-status",
+    "message": "expected in-progress, blocked or dropped",
+    "line": 16
+  },
+  {
+    "severity": "error",
+    "code": "unknown-key",
+    "message": "unknown task key \"flavour\"",
+    "line": 17
+  },
+  {
+    "severity": "warning",
+    "code": "duplicate-key",
+    "message": "accept given twice",
+    "line": 19
+  },
+  {
+    "severity": "error",
+    "code": "malformed-task",
+    "message": "expected \"- [ ] **M<n>.<k>** Title · P0 · S\"",
+    "line": 20
+  },
+  {
+    "severity": "error",
+    "code": "orphan-sub-bullet",
+    "message": "sub-bullet is not under a task",
+    "line": 21
+  },
+  {
+    "severity": "warning",
+    "code": "unexpected-line",
+    "message": "line is not part of the roadmap format",
+    "line": 22
+  },
+  {
+    "severity": "warning",
+    "code": "field-after-tasks",
+    "message": "milestone fields must come before its tasks",
+    "line": 23
+  },
+  {
+    "severity": "warning",
+    "code": "unexpected-line",
+    "message": "line is not part of the roadmap format",
+    "line": 24
+  },
+  {
+    "severity": "error",
+    "code": "bad-reference",
+    "message": "\"X9\" is not a milestone, task or decision ID",
+    "line": 29
+  },
+  {
+    "severity": "error",
+    "code": "unknown-key",
+    "message": "unknown key \"colour\" on a decision",
+    "line": 30
+  },
+  {
+    "severity": "warning",
+    "code": "unexpected-line",
+    "message": "line is not a decision or one of its keys",
+    "line": 31
+  }
+]
