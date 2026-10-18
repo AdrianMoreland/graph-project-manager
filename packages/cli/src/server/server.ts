@@ -71,7 +71,7 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
     const dir = resolve(options.repoRoot, '.gpm', 'snapshots');
     let snapshots = 0;
     try {
-      snapshots = readdirSync(dir).filter((f) => f.endsWith('.json')).length;
+      snapshots = readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'latest.json').length;
     } catch {
       snapshots = 0;
     }

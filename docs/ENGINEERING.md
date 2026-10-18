@@ -14,9 +14,13 @@ pnpm test:e2e                              # Playwright against a fixture roadma
 pnpm gpm roadmap lint roadmap.md           # roadmap format check (from M1)
 pnpm gpm serve                             # local UI (from M1)
 pnpm gpm verify --all                      # run roadmap verify checks (from M2)
-pnpm gpm scan .                            # analyse this repo (from M3)
+pnpm gpm scan .                            # read this repo into .gpm/snapshots/latest.json (from M3)
+pnpm gpm report .                          # write .gpm/report/index.html, a static page (from M3)
+pnpm gpm hook install                      # regenerate the report after every commit (from M3)
 pnpm gpm check                             # CI gate (from M6)
 ```
+
+`gpm.config.json` at the repository root can list `exclude` path prefixes (for example intentionally broken fixtures); a broken config stops the scan instead of being ignored.
 
 ## Rules that hold everywhere
 

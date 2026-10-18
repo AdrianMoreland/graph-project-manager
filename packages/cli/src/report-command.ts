@@ -1,0 +1,80 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { detectCycles } from '@gpm/analysis';
+import type { Snapshot } from '@gpm/model';
+import { excerptKey, makeExcerpt, renderReport, type Excerpt } from '@gpm/report';
+import type { Io } from './io.js';
+import { loadLatest, summarise } from './scan.js';
+import { getVersion } from './version.js';
+
+export const REPORT_PATH = '.gpm/report/index.html';
+
+/** Reads the source lines each finding points at, from the working tree, and flags files that changed since the scan. */
+function collectExcerpts(
+  root: string,
+  snapshot: Snapshot,
+  evidence: { file: string; startLine: number }[],
+) {
+  const hashes = new Map(
+    snapshot.entities.flatMap((e) => (e.type === 'file' ? [[e.path, e.hash] as const] : [])),
+  );
+  const excerpts = new Map<string, Excerpt>();
+  for (const { file, startLine } of evidence) {
+    const key = excerptKey(file, startLine);
+    if (excerpts.has(key)) continue;
+    let content: string | undefined;
+    try {
+      content = readFileSync(join(root, file), 'utf8');
+    } catch {
+      content = undefined;
+    }
+    const changed =
+      content !== undefined &&
+      createHash('sha1').update(content).digest('hex') !== hashes.get(file);
+    excerpts.set(key, makeExcerpt(file, content, startLine, changed));
+  }
+  return excerpts;
+}
+
+/** `gpm report [path]`: render the latest snapshot into `.gpm/report/index.html`. Exit 0, or 2 without a usable snapshot. */
+export function reportCommand(args: string[], io: Io): number {
+  let positionals: string[];
+  try {
+    ({ positionals } = parseArgs({ args, allowPositionals: true, options: {} }));
+  } catch (error) {
+    io.err(
+      `${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm report [path]\n`,
+    );
+    return 2;
+  }
+  const root = resolve(io.cwd(), positionals[0] ?? '.');
+  const loaded = loadLatest(root);
+  if ('error' in loaded) {
+    io.err(`${loaded.error}\n`);
+    return 2;
+  }
+  const findings = detectCycles(loaded.snapshot);
+  const html = renderReport({
+    snapshot: loaded.snapshot,
+    findings,
+    excerpts: collectExcerpts(
+      root,
+      loaded.snapshot,
+      findings.flatMap((f) => f.evidence),
+    ),
+    generatedAt: new Date().toISOString(),
+    toolVersion: getVersion(),
+  });
+
+  const target = join(root, REPORT_PATH);
+  mkdirSync(join(root, '.gpm', 'report'), { recursive: true });
+  const temp = `${target}.${process.pid}.tmp`;
+  writeFileSync(temp, html);
+  renameSync(temp, target);
+
+  const shown = relative(io.cwd(), target).split('\\').join('/') || REPORT_PATH;
+  io.out(`Report: ${shown} (${summarise(findings)})\n`);
+  return 0;
+}

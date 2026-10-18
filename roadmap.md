@@ -482,25 +482,25 @@ problem: understand how a repo is wired and where its cycles are, without runnin
 observable: the demonstration scenario in section 4
 run: `pnpm gpm scan <path>` then `pnpm gpm report`, and open `.gpm/report/index.html`
 exit: M3 tasks done; the report opens from disk with no server; self-scan works; the post-commit hook regenerates the report
-limits: static imports only; no rename tracking; no boundary rules or baseline yet; the report is read-only and not interactive beyond collapsible sections
+limits: static imports only; tsconfig project references are not read (workspace packages resolve through node_modules or their package name); no rename tracking; no boundary rules or baseline yet; the report is read-only and not interactive beyond collapsible sections; M3.5 (oracle test) is still open
 risks: resolution gaps (paths, project references); mitigate with oracle tests and limitation entries. Size may require splitting into M3a (M3.1 to M3.6) and M3b (M3.7 to M3.12)
 detail: full
 
-- [ ] **M3.1** Model: Repository, Snapshot, Package, Directory, File, ExternalPackage; `contains`, `imports`, `depends_on`; provenance, assurance, evidence; stable ID rules; schema version · P0 · M
+- [x] **M3.1** Model: Repository, Snapshot, Package, Directory, File, ExternalPackage; `contains`, `imports`, `depends_on`; provenance, assurance, evidence; stable ID rules; schema version · P0 · M
   - depends: M1.1
   - accept: schemas and ID builders tested; IDs are POSIX-normalised and path-based
   - verify: cmd `pnpm --filter @gpm/model test`
   - docs: docs/architecture/graph-model.md
-- [ ] **M3.2** Workspace and project discovery: pnpm/npm workspaces, package.json deps, tsconfig files, `paths`, project references; respects `.gitignore` · P0 · M
+- [x] **M3.2** Workspace and project discovery: pnpm/npm workspaces, package.json deps, tsconfig files, `paths`, project references; respects `.gitignore` · P0 · M
   - depends: M3.1
   - accept: fixtures with workspaces and aliases yield the right packages and file membership
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
-- [ ] **M3.3** Import extractor on the pinned TS compiler API: static import, `export … from`, literal dynamic `import()`, `require`, type-only flag, resolution including aliases and workspace packages; unresolved imports recorded with a reason; evidence line/column ranges · P0 · L
+- [x] **M3.3** Import extractor on the pinned TS compiler API: static import, `export … from`, literal dynamic `import()`, `require`, type-only flag, resolution including aliases and workspace packages; unresolved imports recorded with a reason; evidence line/column ranges · P0 · L
   - depends: M3.2
   - accept: every edge has evidence whose range contains the import text; non-literal dynamic imports become limitations, not edges
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
   - docs: docs/adr/0002-typescript-compiler-api-extractor.md
-- [ ] **M3.4** Snapshot writer and reader (deterministic ordering, schema version) and `gpm scan [path]` · P0 · M
+- [x] **M3.4** Snapshot writer and reader (deterministic ordering, schema version) and `gpm scan [path]` · P0 · M
   - depends: M3.3
   - accept: two scans of the same revision have equal content hash apart from timestamps
   - verify: cmd `pnpm --filter @gpm/cli test`
@@ -508,33 +508,33 @@ detail: full
   - depends: M3.4
   - accept: no unexplained edge differences on fixtures; Finally differences listed in `docs/notes/oracle-finally.md` when run
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
-- [ ] **M3.6** Cycle detector (Tarjan SCC) at file and package level, type-only-cycle distinction, finding contract v1, fingerprints, detector declaration · P0 · M
+- [x] **M3.6** Cycle detector (Tarjan SCC) at file and package level, type-only-cycle distinction, finding contract v1, fingerprints, detector declaration · P0 · M
   - depends: M3.4
   - accept: fixtures: simple cycle, nested SCC, type-only cycle, barrel cycle, and a DAG with zero findings
   - verify: cmd `pnpm --filter @gpm/analysis test`
   - docs: docs/architecture/findings-model.md
-- [ ] **M3.7** `gpm report`: one self-contained HTML file (inline CSS and SVG, readable without JavaScript or a server) from the latest snapshot, using a fixed editorial colour and type palette; sections: overview, findings, package diagram, package matrix, coverage · P0 · M
+- [x] **M3.7** `gpm report`: one self-contained HTML file (inline CSS and SVG, readable without JavaScript or a server) from the latest snapshot, using a fixed editorial colour and type palette; sections: overview, findings, package diagram, package matrix, coverage · P0 · M
   - depends: M3.6
   - accept: the file opens from disk and shows every section for a fixture and for this repo; the same snapshot always yields the same file apart from the timestamp
   - verify: cmd `pnpm --filter @gpm/report test`
   - docs: docs/adr/0005-static-report-first.md
-- [ ] **M3.8** Findings section with embedded source evidence: each finding lists its import edges as `file:line` with a few lines of source read at scan time · P0 · M
+- [x] **M3.8** Findings section with embedded source evidence: each finding lists its import edges as `file:line` with a few lines of source read at scan time · P0 · M
   - depends: M3.7
   - accept: the excerpt for each edge contains the import text; a missing file is reported, not hidden
   - verify: cmd `pnpm --filter @gpm/report test`
-- [ ] **M3.9** Diagrams in the report: package dependency graph (ranked layers, fan-in badges, one cycle back-edge in the accent colour, collapse over budget), package matrix (heatmap) and a small diagram per cycle, following the editorial dependency-graph and heatmap conventions · P1 · M
+- [x] **M3.9** Diagrams in the report: package dependency graph (ranked layers, fan-in badges, one cycle back-edge in the accent colour, collapse over budget), package matrix (heatmap) and a small diagram per cycle, following the editorial dependency-graph and heatmap conventions · P1 · M
   - depends: M3.7
   - accept: a known layered fixture renders in ranked order with no upward edge except a marked cycle; the matrix is lower-triangular for it; no label overlaps (geometry check)
   - verify: cmd `pnpm --filter @gpm/report test`
-- [ ] **M3.10** Coverage and limitations section: scanned/skipped/unresolved counts with reasons, snapshot time and revision · P1 · S
+- [x] **M3.10** Coverage and limitations section: scanned/skipped/unresolved counts with reasons, snapshot time and revision · P1 · S
   - depends: M3.7
   - accept: a fixture with unresolved imports shows nonzero counts and reasons
   - verify: cmd `pnpm --filter @gpm/report test`
-- [ ] **M3.11** Self-analysis: `gpm scan .` and `gpm report` of this repo work · P0 · S
+- [x] **M3.11** Self-analysis: `gpm scan .` and `gpm report` of this repo work · P0 · S
   - depends: M3.9
   - accept: the package diagram of this repo matches the intended dependency direction in section 7
   - verify: cmd `pnpm gpm scan .`
-- [ ] **M3.12** `gpm hook install` / `uninstall`: a post-commit git hook that runs scan and report, never blocks or fails a commit, and never overwrites an existing hook · P1 · S
+- [x] **M3.12** `gpm hook install` / `uninstall`: a post-commit git hook that runs scan and report, never blocks or fails a commit, and never overwrites an existing hook · P1 · S
   - depends: M3.11
   - accept: after a commit in a fixture repo the report exists and is newer than the commit; uninstall restores the previous hook state
   - verify: cmd `pnpm --filter @gpm/cli test`

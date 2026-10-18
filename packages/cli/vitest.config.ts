@@ -9,6 +9,9 @@ export default defineConfig({
     alias: {
       '@gpm/model': src('model'),
       '@gpm/roadmap': src('roadmap'),
+      '@gpm/extractor-ts': src('extractor-ts'),
+      '@gpm/analysis': src('analysis'),
+      '@gpm/report': src('report'),
     },
   },
 });

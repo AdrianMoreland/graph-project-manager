@@ -9,7 +9,7 @@ export default defineConfig(
       '**/node_modules/**',
       '.gpm/**',
       '.turbo/**',
-      '**/playwright-report/**',
+      '**/playwright-report/**', '**/fixtures/**',
     ],
   },
   js.configs.recommended,

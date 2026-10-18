@@ -4,6 +4,9 @@ import { parseArgs } from 'node:util';
 import { lintRoadmap, parseRoadmap } from '@gpm/roadmap';
 import type { Io } from './io.js';
 import { startServer } from './server/server.js';
+import { hookCommand } from './hook.js';
+import { reportCommand } from './report-command.js';
+import { findingsCommand, scanCommand } from './scan.js';
 import { verifyCommand } from './verify.js';
 import { getVersion } from './version.js';
 
@@ -12,6 +15,10 @@ export type { Io } from './io.js';
 const USAGE = `Usage: gpm <command>
 
 Commands:
+  scan [path]                                 read the repository into .gpm/snapshots/latest.json
+  report [path]                               write the static report to .gpm/report/index.html
+  findings [path]                             list the findings of the latest snapshot
+  hook install|uninstall [path]               regenerate the report after every commit
   roadmap lint [file]                         check roadmap.md (default: ./roadmap.md)
   verify <task-id...|--all> [--roadmap file]   run the tasks' verify checks, record results in .gpm/verification.json
   serve [--roadmap file] [--port n] [--web dir]   local roadmap viewer on 127.0.0.1 (default port 4747)
@@ -39,6 +46,14 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
       return rest[0] === 'lint'
         ? roadmapLint(rest.slice(1), io)
         : usageError(io, `Unknown roadmap command: ${rest[0] ?? ''}`);
+    case 'scan':
+      return scanCommand(rest, io);
+    case 'findings':
+      return findingsCommand(rest, io);
+    case 'report':
+      return reportCommand(rest, io);
+    case 'hook':
+      return hookCommand(rest, io);
     case 'verify':
       return verifyCommand(rest, io);
     case 'serve':

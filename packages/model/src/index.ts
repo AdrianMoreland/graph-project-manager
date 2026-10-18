@@ -39,3 +39,38 @@ export type {
 } from './roadmap.js';
 export { checkKey, checkResult, checkStatus, verificationFile } from './verification.js';
 export type { CheckResult, CheckStatus, VerificationFile } from './verification.js';
+export {
+  assurance,
+  canonicalJson,
+  coverage,
+  edge,
+  entity,
+  evidence,
+  externalEntity,
+  externalId,
+  fileEntity,
+  fileId,
+  importKind,
+  limitation,
+  origin,
+  packageEntity,
+  packageId,
+  snapshot,
+} from './graph.js';
+export type {
+  Coverage,
+  Edge,
+  Entity,
+  Evidence,
+  ExternalEntity,
+  FileEntity,
+  ImportKind,
+  Limitation,
+  Origin,
+  PackageEntity,
+  Snapshot,
+} from './graph.js';
+export { finding } from './finding.js';
+export type { Finding } from './finding.js';
+export { gpmConfig } from './config.js';
+export type { GpmConfig } from './config.js';

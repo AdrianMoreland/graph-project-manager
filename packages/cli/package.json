@@ -20,7 +20,10 @@
     "vitest": "^5.0.5"
   },
   "dependencies": {
+    "@gpm/analysis": "workspace:*",
+    "@gpm/extractor-ts": "workspace:*",
     "@gpm/model": "workspace:*",
+    "@gpm/report": "workspace:*",
     "@gpm/roadmap": "workspace:*",
     "@hono/node-server": "^2.1.5",
     "hono": "^4.13.13"

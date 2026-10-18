@@ -34,7 +34,7 @@ Snapshots keep ranges and at most a short excerpt. The static report embeds a fe
 | Repository | yes | `repo:<name>` | root path, VCS info |
 | Snapshot | yes | `snap:<revision>:<n>` | revision, dirty flag, tool versions, schema version, limitations, counts |
 | Package | yes | `pkg:<package name>` (fallback `pkg:<relative dir>`) | workspace package |
-| Directory | yes | `dir:<repo-relative path>` | |
+| Directory | no (reserved) | `dir:<repo-relative path>` | not emitted yet: a file's package is its `package` field |
 | File | yes | `file:<repo-relative path>` | language, size, project (tsconfig) membership |
 | ExternalPackage | yes | `ext:<package name>` | npm dependency, no internals |
 | Symbol, Class, Function, Method | no (reserved) | `sym:<file path>#<qualified name>` | needs type-aware extraction |
@@ -52,7 +52,7 @@ ID rules: POSIX separators, no leading `./`, case preserved, Unicode NFC. IDs ar
 
 | Relation | Direction | MVP | Origin | Extraction | Notes |
 |---|---|---|---|---|---|
-| `contains` | Repository→Package→Directory→File | yes | inferred | filesystem + workspace config | tree, no cycles |
+| `contains` | Repository→Package→Directory→File | no (reserved) | inferred | filesystem + workspace config | tree, no cycles |
 | `imports` | File→File or File→ExternalPackage | yes | inferred | TS compiler API | attributes: `kind` (static, reexport, dynamic-literal, require), `typeOnly`, evidence |
 | `depends_on` (declared) | Package→Package or Package→ExternalPackage | yes | declared | package.json | `dev`, `peer`, `prod` kind |
 | `depends_on` (derived) | Package→Package | yes | inferred | aggregate of `imports` | count + sample evidence; compared with declared one for drift (V1) |

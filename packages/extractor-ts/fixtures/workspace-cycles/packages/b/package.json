@@ -1,0 +1,1 @@
+{ "name": "@fx/b", "dependencies": { "@fx/a": "workspace:*" } }
