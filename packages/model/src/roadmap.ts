@@ -129,3 +129,10 @@ export type RoadmapResponse = z.infer<typeof roadmapResponse>;
 /** Response of GET /api/doc?path=...: a markdown document the roadmap links with `docs:`. */
 export const docResponse = z.object({ path: z.string().min(1), content: z.string() });
 export type DocResponse = z.infer<typeof docResponse>;
+
+/** Response of GET /api/analysis: whether code analysis has produced any snapshot yet. */
+export const analysisStatus = z.object({
+  state: z.enum(['not-run', 'available']),
+  snapshots: z.number().int().min(0),
+});
+export type AnalysisStatus = z.infer<typeof analysisStatus>;

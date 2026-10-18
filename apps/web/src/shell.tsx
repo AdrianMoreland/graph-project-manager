@@ -15,6 +15,7 @@ export function Shell({ children }: { children: ReactNode }) {
         <span className="brand">{APP_NAME}</span>
         <nav aria-label="Main">
           <Link to="/">Roadmap</Link>
+          <Link to="/graph">Dependencies</Link>
         </nav>
       </header>
       <main>

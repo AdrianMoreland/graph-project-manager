@@ -1,6 +1,7 @@
 export { repoPath } from './repo-path.js';
 export type { RepoPath } from './repo-path.js';
 export {
+  analysisStatus,
   blocker,
   decision,
   decisionId,
@@ -23,6 +24,7 @@ export {
   verifySpec,
 } from './roadmap.js';
 export type {
+  AnalysisStatus,
   Blocker,
   DocResponse,
   MilestoneProgress,

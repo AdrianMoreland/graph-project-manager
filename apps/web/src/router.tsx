@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
+import { GraphPage } from './pages/graph.js';
 import { OverviewPage } from './pages/overview.js';
 import { TaskPage } from './pages/task.js';
 import { Shell } from './shell.js';
@@ -22,7 +23,13 @@ const taskRoute = createRoute({
   component: TaskPage,
 });
 
-export const routeTree = rootRoute.addChildren([overviewRoute, taskRoute]);
+const graphRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/graph',
+  component: GraphPage,
+});
+
+export const routeTree = rootRoute.addChildren([overviewRoute, graphRoute, taskRoute]);
 export const router = createRouter({ routeTree });
 
 declare module '@tanstack/react-router' {

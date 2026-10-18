@@ -91,6 +91,18 @@ describe('OverviewView', () => {
     expect(screen.getByText('None.')).toBeTruthy();
   });
 
+  it('explains an empty roadmap instead of rendering a blank or misleading page', async () => {
+    const base = fixtureResponse();
+    await renderView({
+      ...base,
+      roadmap: { milestones: [], decisions: [], issues: [] },
+      overview: { milestones: [], next: [], blockers: [], openDecisions: [] },
+      lint: [],
+    });
+    expect(screen.getByText(/No milestones were found/)).toBeTruthy();
+    expect(screen.queryByText(/Every task is done/)).toBeNull();
+  });
+
   it('shows roadmap problems instead of hiding them', async () => {
     await renderView(
       fixtureResponse({

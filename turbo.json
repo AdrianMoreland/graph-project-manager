@@ -11,6 +11,11 @@
     "lint": {},
     "test": {
       "dependsOn": ["^build"]
+    },
+    "test:e2e": {
+      "dependsOn": ["@gpm/cli#build", "@gpm/web#build"],
+      "cache": false,
+      "passThroughEnv": ["GPM_E2E_CHANNEL"]
     }
   }
 }

@@ -6,6 +6,9 @@
   --accent: #0b5cd5;
   --callout: #fff4d6;
   --tag: #eef1f5;
+  --ok: #1a7f37;
+  --bad: #c62828;
+  --warn: #9a6700;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -17,6 +20,9 @@
     --accent: #7db0ff;
     --callout: #3a3114;
     --tag: #232a32;
+    --ok: #56d364;
+    --bad: #ff7b72;
+    --warn: #e3b341;
   }
 }
 * {
@@ -116,4 +122,16 @@ summary {
   overflow-x: auto;
   padding: 8px;
   background: var(--tag);
+}
+.graph {
+  height: 32rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+nav {
+  display: flex;
+  gap: 16px;
+}
+select {
+  font: inherit;
 }

@@ -1,8 +1,8 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, readFileSync, statSync, watch } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, watch } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { serve } from '@hono/node-server';
-import { docResponse, roadmapResponse } from '@gpm/model';
+import { analysisStatus, docResponse, roadmapResponse } from '@gpm/model';
 import { deriveOverview, lintRoadmap, parseRoadmap } from '@gpm/roadmap';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
@@ -63,6 +63,20 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
     const file = relative(options.repoRoot, options.roadmapFile).split('\\').join('/');
     return c.json(
       roadmapResponse.parse({ file, roadmap: parsed, overview: deriveOverview(parsed), lint }),
+    );
+  });
+
+  // Whether `gpm scan` has produced snapshots. A missing .gpm directory is the normal first state.
+  app.get('/api/analysis', (c) => {
+    const dir = resolve(options.repoRoot, '.gpm', 'snapshots');
+    let snapshots = 0;
+    try {
+      snapshots = readdirSync(dir).filter((f) => f.endsWith('.json')).length;
+    } catch {
+      snapshots = 0;
+    }
+    return c.json(
+      analysisStatus.parse({ state: snapshots > 0 ? 'available' : 'not-run', snapshots }),
     );
   });
 

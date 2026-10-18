@@ -8,7 +8,8 @@
   },
   "scripts": {
     "check": "turbo run typecheck lint test build",
-    "gpm": "pnpm --silent --filter @gpm/cli... build && node packages/cli/dist/index.js"
+    "gpm": "pnpm --silent --filter @gpm/cli... build && node packages/cli/dist/index.js",
+    "test:e2e": "turbo run test:e2e"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { docResponse, roadmapResponse } from '@gpm/model';
+import { analysisStatus, docResponse, roadmapResponse } from '@gpm/model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startServer, type ServerHandle } from './server.js';
 
@@ -96,6 +96,42 @@ describe('API', () => {
   it('answers unknown API paths with a JSON 404', async () => {
     const res = await raw(handle.port, '/api/nope');
     expect(res.status).toBe(404);
+  });
+});
+
+describe('graceful states', () => {
+  it('reports analysis as not run when there is no .gpm directory', async () => {
+    const res = await raw(handle.port, '/api/analysis');
+    expect(res.status).toBe(200);
+    expect(analysisStatus.parse(JSON.parse(res.body))).toEqual({ state: 'not-run', snapshots: 0 });
+  });
+
+  it('reports available analysis once a snapshot exists', async () => {
+    mkdirSync(join(dir, '.gpm', 'snapshots'), { recursive: true });
+    writeFileSync(join(dir, '.gpm', 'snapshots', 'abc-1.json'), '{}');
+    const res = await raw(handle.port, '/api/analysis');
+    expect(analysisStatus.parse(JSON.parse(res.body))).toEqual({
+      state: 'available',
+      snapshots: 1,
+    });
+    rmSync(join(dir, '.gpm'), { recursive: true, force: true });
+  });
+
+  it('answers 200 with issues for a malformed roadmap instead of failing', async () => {
+    writeFileSync(join(dir, 'roadmap.md'), '## Milestones\n- [ ] **M1.1** orphan\n  - bogus: x\n');
+    const res = await raw(handle.port, '/api/roadmap');
+    expect(res.status).toBe(200);
+    const body = roadmapResponse.parse(JSON.parse(res.body));
+    expect(body.lint.map((i) => i.code)).toContain('task-outside-milestone');
+    writeFileSync(join(dir, 'roadmap.md'), ROADMAP);
+  });
+
+  it('answers 200 with an empty roadmap for an empty file', async () => {
+    writeFileSync(join(dir, 'roadmap.md'), '');
+    const res = await raw(handle.port, '/api/roadmap');
+    expect(res.status).toBe(200);
+    expect(roadmapResponse.parse(JSON.parse(res.body)).roadmap.milestones).toEqual([]);
+    writeFileSync(join(dir, 'roadmap.md'), ROADMAP);
   });
 });
 

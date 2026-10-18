@@ -417,11 +417,11 @@ detail: full
   - depends: M1.5
   - accept: selecting a task shows all fields; a linked markdown doc renders in place
   - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M1.7** Task dependency graph view (small DAG, Cytoscape.js) · P1 · S
+- [x] **M1.7** Task dependency graph view (small DAG, Cytoscape.js) · P1 · S
   - depends: M1.5
   - accept: nodes are tasks, edges are `depends`, selecting a node opens the task detail
   - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M1.8** Graceful states: works with no `.gpm/` directory; shows "analysis not run" panels instead of errors; shows parse issues instead of a blank page · P0 · S
+- [x] **M1.8** Graceful states: works with no `.gpm/` directory; shows "analysis not run" panels instead of errors; shows parse issues instead of a blank page · P0 · S
   - depends: M1.5
   - accept: a fixture roadmap with errors renders with the issues listed; no `.gpm/` produces no console errors
   - verify: cmd `pnpm --filter @gpm/web test`
@@ -429,6 +429,7 @@ detail: full
   - depends: M1.6
   - accept: test passes locally and in CI
   - verify: cmd `pnpm test:e2e`
+  - status: in-progress
 
 ### M2: Verification
 size: M
