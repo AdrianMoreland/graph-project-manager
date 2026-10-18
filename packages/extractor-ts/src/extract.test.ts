@@ -236,3 +236,15 @@ describe('determinism and snapshots', () => {
     });
   });
 });
+
+describe('tsconfig project references', () => {
+  it('resolves path aliases defined in the referenced project of a solution-style tsconfig', async () => {
+    const x = await extract({ root: fixture('solution-style') });
+    expect(x.limitations.filter((l) => l.stage === 'resolve')).toEqual([]);
+    expect(
+      x.edges.some(
+        (e) => e.from === 'file:src/a.ts' && e.to === 'file:src/lib/x.ts' && e.type === 'imports',
+      ),
+    ).toBe(true);
+  });
+});

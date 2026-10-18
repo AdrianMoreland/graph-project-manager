@@ -4,7 +4,7 @@ import { parseArgs } from 'node:util';
 import { compareToBaseline, createBaseline } from '@gpm/analysis';
 import { baselineFile, type BaselineFile, type Finding, type Snapshot } from '@gpm/model';
 import type { Io } from './io.js';
-import { analyzeRepository, performScan } from './scan.js';
+import { OUT_OPTION, analyzeRepository, performScan } from './scan.js';
 
 export const BASELINE_FILE = 'gpm.baseline.json';
 
@@ -60,8 +60,9 @@ export function compareRepository(
 /** A fresh scan that is complete enough to give a verdict, or the reason it is not. */
 export async function scanForVerdict(
   root: string,
+  out: string = root,
 ): Promise<{ snapshot: Snapshot } | { error: string }> {
-  const scanned = await performScan(root);
+  const scanned = await performScan(root, out);
   if ('error' in scanned) return scanned;
   const { snapshot } = scanned;
   if (snapshot.coverage.filesScanned === 0) return { error: 'no source files were found' };
@@ -136,7 +137,7 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
     ({ values, positionals } = parseArgs({
       args,
       allowPositionals: true,
-      options: { 'fail-on': { type: 'string' }, json: { type: 'boolean' } },
+      options: { 'fail-on': { type: 'string' }, json: { type: 'boolean' }, ...OUT_OPTION },
     }));
   } catch (error) {
     io.err(
@@ -150,6 +151,7 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
     return 2;
   }
   const root = resolve(io.cwd(), positionals[0] ?? '.');
+  const out = resolve(io.cwd(), values.out ?? root);
 
   const incomplete = (reason: string): number => {
     if (values.json)
@@ -158,7 +160,7 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
     return 2;
   };
 
-  const scanned = await scanForVerdict(root);
+  const scanned = await scanForVerdict(root, out);
   if ('error' in scanned) return incomplete(scanned.error);
   const { snapshot } = scanned;
   const compared = compareRepository(root, snapshot);

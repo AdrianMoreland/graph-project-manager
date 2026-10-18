@@ -57,6 +57,14 @@ export function packageNameOf(specifier: string): string {
   return specifier.startsWith('@') ? parts.slice(0, 2).join('/') : (parts[0] ?? specifier);
 }
 
+interface ParsedConfig {
+  options: ts.CompilerOptions;
+  /** Source files the project includes, normalised for comparison. */
+  files: Set<string>;
+  /** tsconfig files this one references (a "solution" config lists its real projects here). */
+  references: string[];
+}
+
 interface ResolutionContext {
   options: ts.CompilerOptions;
   cache: ts.ModuleResolutionCache;
@@ -96,35 +104,59 @@ export async function extract(options: ExtractOptions): Promise<Extraction> {
     });
   }
 
-  // One resolution context per tsconfig, found by walking up from the file.
+  // One resolution context per tsconfig. The nearest tsconfig.json is used unless it is a "solution"
+  // file (it lists `references`), in which case the referenced project that includes the file wins:
+  // that is where Vite-style projects keep their `paths` aliases.
   const contexts = new Map<string, ResolutionContext>();
-  const contextFor = (file: string): ResolutionContext => {
+  const parsedConfigs = new Map<string, ParsedConfig | undefined>();
+  const comparable = (p: string) =>
+    (process.platform === 'win32' ? p.toLowerCase() : p).split('\\').join('/');
+
+  const parseConfig = (configPath: string): ParsedConfig | undefined => {
+    if (parsedConfigs.has(configPath)) return parsedConfigs.get(configPath);
+    let result: ParsedConfig | undefined;
+    const read = ts.readConfigFile(configPath, ts.sys.readFile);
+    if (!read.error) {
+      const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, dirname(configPath));
+      result = {
+        options: { ...parsed.options, allowJs: true, resolveJsonModule: true },
+        files: new Set(parsed.fileNames.map(comparable)),
+        references: (parsed.projectReferences ?? []).map((r) => {
+          const target = resolve(r.path);
+          return existsSync(join(target, 'tsconfig.json')) ? join(target, 'tsconfig.json') : target;
+        }),
+      };
+    }
+    parsedConfigs.set(configPath, result);
+    return result;
+  };
+
+  const configFor = (file: string): string | undefined => {
     let dir = dirname(join(root, file));
-    let configPath: string | undefined;
     for (;;) {
       const candidate = join(dir, 'tsconfig.json');
-      if (existsSync(candidate)) {
-        configPath = candidate;
-        break;
-      }
-      if (resolve(dir) === root || dirname(dir) === dir) break;
+      if (existsSync(candidate)) return candidate;
+      if (resolve(dir) === root || dirname(dir) === dir) return undefined;
       dir = dirname(dir);
     }
-    const key = configPath ?? '<default>';
+  };
+
+  const contextFor = (file: string): ResolutionContext => {
+    const nearest = configFor(file);
+    const absolute = comparable(join(root, file));
+    let chosen = nearest;
+    if (nearest) {
+      const own = parseConfig(nearest);
+      if (own && !own.files.has(absolute)) {
+        const hit = own.references.find((ref) => parseConfig(ref)?.files.has(absolute));
+        if (hit) chosen = hit;
+      }
+    }
+    const key = chosen ?? '<default>';
     let ctx = contexts.get(key);
     if (!ctx) {
-      let compilerOptions = DEFAULT_OPTIONS;
-      if (configPath) {
-        const read = ts.readConfigFile(configPath, ts.sys.readFile);
-        if (!read.error) {
-          const parsed = ts.parseJsonConfigFileContent(read.config, ts.sys, dirname(configPath));
-          compilerOptions = { ...parsed.options, allowJs: true, resolveJsonModule: true };
-        }
-      }
-      ctx = {
-        options: compilerOptions,
-        cache: ts.createModuleResolutionCache(root, (f) => f, compilerOptions),
-      };
+      const options = (chosen && parseConfig(chosen)?.options) || DEFAULT_OPTIONS;
+      ctx = { options, cache: ts.createModuleResolutionCache(root, (f) => f, options) };
       contexts.set(key, ctx);
     }
     return ctx;

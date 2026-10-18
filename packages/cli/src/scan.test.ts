@@ -93,6 +93,36 @@ describe('gpm scan', () => {
   });
 });
 
+describe('--out', () => {
+  it('writes the snapshot and the report to another folder and leaves the repository untouched', async () => {
+    copyFixture();
+    const out = mkdtempSync(join(tmpdir(), 'gpm-out-'));
+    try {
+      const scanned = await run(['scan', '.', '--out', out]);
+      expect(scanned.code).toBe(0);
+      expect((await run(['findings', '.', '--out', out])).out).toContain('2 errors');
+      expect((await run(['report', '.', '--out', out])).code).toBe(0);
+      expect(existsSync(join(out, '.gpm', 'snapshots', 'latest.json'))).toBe(true);
+      expect(existsSync(join(out, '.gpm', 'report', 'index.html'))).toBe(true);
+      expect(existsSync(join(dir, '.gpm'))).toBe(false);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+
+  it('check can also write elsewhere', async () => {
+    copyFixture();
+    const out = mkdtempSync(join(tmpdir(), 'gpm-out-'));
+    try {
+      expect((await run(['check', '.', '--out', out])).code).toBe(1);
+      expect(existsSync(join(out, '.gpm', 'snapshots', 'latest.json'))).toBe(true);
+      expect(existsSync(join(dir, '.gpm'))).toBe(false);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('gpm findings and gpm report', () => {
   it('list the cycles with their evidence, and write the report page', async () => {
     copyFixture();

@@ -17,7 +17,14 @@ export interface Revision {
 
 export async function readRevision(root: string): Promise<Revision> {
   const head = (await git(root, ['rev-parse', 'HEAD']))?.trim();
-  const status = await git(root, ['status', '--porcelain', '--', '.', ':(exclude).gpm']);
+  const status = await git(root, [
+    '--no-optional-locks',
+    'status',
+    '--porcelain',
+    '--',
+    '.',
+    ':(exclude).gpm',
+  ]);
   return { commit: head || 'unknown', dirty: (status ?? '').trim() !== '' };
 }
 

@@ -482,7 +482,7 @@ problem: understand how a repo is wired and where its cycles are, without runnin
 observable: the demonstration scenario in section 4
 run: `pnpm gpm scan <path>` then `pnpm gpm report`, and open `.gpm/report/index.html`
 exit: M3 tasks done; the report opens from disk with no server; self-scan works; the post-commit hook regenerates the report
-limits: static imports only; tsconfig project references are not read (workspace packages resolve through node_modules or their package name); no rename tracking; no boundary rules or baseline yet; the report is read-only and not interactive beyond collapsible sections; M3.5 (oracle test) is still open
+limits: static imports only; solution-style tsconfig files are followed to the referenced project that includes a file; no rename tracking; no boundary rules or baseline yet; the report is read-only and not interactive beyond collapsible sections; M3.5 (oracle test) is still open
 risks: resolution gaps (paths, project references); mitigate with oracle tests and limitation entries. Size may require splitting into M3a (M3.1 to M3.6) and M3b (M3.7 to M3.12)
 detail: full
 

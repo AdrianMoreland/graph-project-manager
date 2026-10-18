@@ -17,6 +17,9 @@ import { getVersion } from './version.js';
 export const SNAPSHOT_DIR = '.gpm/snapshots';
 export const LATEST = `${SNAPSHOT_DIR}/latest.json`;
 
+/** `--out dir`: where `.gpm/` is written, so a repository can be analysed without being touched. */
+export const OUT_OPTION = { out: { type: 'string' } } as const;
+
 type ConfigRead =
   { ok: true; exclude: string[]; boundaries?: Boundaries } | { ok: false; reason: string };
 
@@ -55,8 +58,8 @@ export function analyzeRepository(root: string, snapshot: Snapshot): Analysis | 
 }
 
 /** Loads the latest snapshot of a repository, or explains why it cannot. */
-export function loadLatest(root: string): { snapshot: Snapshot } | { error: string } {
-  const read = readSnapshot(join(root, LATEST));
+export function loadLatest(out: string): { snapshot: Snapshot } | { error: string } {
+  const read = readSnapshot(join(out, LATEST));
   if (read.kind === 'ok') return { snapshot: read.snapshot };
   return {
     error:
@@ -75,6 +78,7 @@ export function summarise(findings: Finding[]): string {
 /** Reads the repository and writes `latest.json` plus a snapshot named after the commit. */
 export async function performScan(
   root: string,
+  out: string = root,
 ): Promise<{ snapshot: Snapshot; started: number } | { error: string }> {
   if (!existsSync(root)) return { error: `Cannot find ${root}` };
   const config = readConfig(root);
@@ -91,26 +95,30 @@ export async function performScan(
   });
   const short = revision.commit.slice(0, 7);
   const named = `${SNAPSHOT_DIR}/${short}${revision.dirty ? '-dirty' : ''}.json`;
-  writeSnapshot(join(root, LATEST), snapshot);
-  writeSnapshot(join(root, named), snapshot);
+  writeSnapshot(join(out, LATEST), snapshot);
+  writeSnapshot(join(out, named), snapshot);
   return { snapshot, started };
 }
 
 /** `gpm scan [path]`: read the repository once and write the snapshot. Exit 0 on success, 2 on bad input. */
 export async function scanCommand(args: string[], io: Io): Promise<number> {
   let positionals: string[];
+  let values;
   try {
-    ({ positionals } = parseArgs({ args, allowPositionals: true, options: {} }));
+    ({ positionals, values } = parseArgs({ args, allowPositionals: true, options: OUT_OPTION }));
   } catch (error) {
-    io.err(`${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm scan [path]\n`);
+    io.err(
+      `${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm scan [path] [--out dir]\n`,
+    );
     return 2;
   }
   if (positionals.length > 1) {
-    io.err('Usage: gpm scan [path]\n');
+    io.err('Usage: gpm scan [path] [--out dir]\n');
     return 2;
   }
   const root = resolve(io.cwd(), positionals[0] ?? '.');
-  const scanned = await performScan(root);
+  const out = resolve(io.cwd(), values.out ?? root);
+  const scanned = await performScan(root, out);
   if ('error' in scanned) {
     io.err(`${scanned.error}\n`);
     return 2;
@@ -123,7 +131,7 @@ export async function scanCommand(args: string[], io: Io): Promise<number> {
   }
   const findings = analysis.findings;
   const c = snapshot.coverage;
-  const rel = (p: string) => relative(io.cwd(), join(root, p)).split('\\').join('/') || p;
+  const rel = (p: string) => relative(io.cwd(), join(out, p)).split('\\').join('/') || p;
   io.out(
     `Scanned ${c.filesScanned} files in ${snapshot.entities.filter((e) => e.type === 'package').length} packages in ${Date.now() - started} ms.\n` +
       `Imports: ${c.importsResolved} resolved, ${c.importsUnresolved} not resolved. Findings: ${summarise(findings)}.\n` +
@@ -135,14 +143,15 @@ export async function scanCommand(args: string[], io: Io): Promise<number> {
 /** `gpm findings`: list the findings of the latest snapshot. Exit 0 whatever they are; `gpm check` is the gate. */
 export function findingsCommand(args: string[], io: Io): number {
   let positionals: string[];
+  let values;
   try {
-    ({ positionals } = parseArgs({ args, allowPositionals: true, options: {} }));
+    ({ positionals, values } = parseArgs({ args, allowPositionals: true, options: OUT_OPTION }));
   } catch (error) {
     io.err(`${error instanceof Error ? error.message : 'Bad arguments'}\n`);
     return 2;
   }
   const root = resolve(io.cwd(), positionals[0] ?? '.');
-  const loaded = loadLatest(root);
+  const loaded = loadLatest(resolve(io.cwd(), values.out ?? root));
   if ('error' in loaded) {
     io.err(`${loaded.error}\n`);
     return 2;

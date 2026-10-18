@@ -7,7 +7,7 @@ import type { Snapshot } from '@gpm/model';
 import { excerptKey, makeExcerpt, renderReport, type Excerpt } from '@gpm/report';
 import type { Io } from './io.js';
 import { compareRepository } from './baseline.js';
-import { loadLatest, readConfig, summarise } from './scan.js';
+import { OUT_OPTION, loadLatest, readConfig, summarise } from './scan.js';
 import { getVersion } from './version.js';
 
 export const REPORT_PATH = '.gpm/report/index.html';
@@ -42,16 +42,18 @@ function collectExcerpts(
 /** `gpm report [path]`: render the latest snapshot into `.gpm/report/index.html`. Exit 0, or 2 without a usable snapshot. */
 export function reportCommand(args: string[], io: Io): number {
   let positionals: string[];
+  let values;
   try {
-    ({ positionals } = parseArgs({ args, allowPositionals: true, options: {} }));
+    ({ positionals, values } = parseArgs({ args, allowPositionals: true, options: OUT_OPTION }));
   } catch (error) {
     io.err(
-      `${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm report [path]\n`,
+      `${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm report [path] [--out dir]\n`,
     );
     return 2;
   }
   const root = resolve(io.cwd(), positionals[0] ?? '.');
-  const loaded = loadLatest(root);
+  const out = resolve(io.cwd(), values.out ?? root);
+  const loaded = loadLatest(out);
   if ('error' in loaded) {
     io.err(`${loaded.error}\n`);
     return 2;
@@ -82,8 +84,8 @@ export function reportCommand(args: string[], io: Io): number {
     toolVersion: getVersion(),
   });
 
-  const target = join(root, REPORT_PATH);
-  mkdirSync(join(root, '.gpm', 'report'), { recursive: true });
+  const target = join(out, REPORT_PATH);
+  mkdirSync(join(out, '.gpm', 'report'), { recursive: true });
   const temp = `${target}.${process.pid}.tmp`;
   writeFileSync(temp, html);
   renameSync(temp, target);

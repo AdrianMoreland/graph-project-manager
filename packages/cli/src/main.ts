@@ -16,8 +16,8 @@ export type { Io } from './io.js';
 const USAGE = `Usage: gpm <command>
 
 Commands:
-  scan [path]                                 read the repository into .gpm/snapshots/latest.json
-  report [path]                               write the static report to .gpm/report/index.html
+  scan [path] [--out dir]                     read the repository into .gpm/snapshots/latest.json
+  report [path] [--out dir]                   write the static report to .gpm/report/index.html
   findings [path]                             list the findings of the latest snapshot
   check [path] [--fail-on error|warning] [--json]   scan and fail on findings not in the baseline
   baseline update [path]                      accept today's findings as the baseline (gpm.baseline.json)
