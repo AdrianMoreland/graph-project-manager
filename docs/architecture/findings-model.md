@@ -1,0 +1,70 @@
+# Findings and detector model
+
+Every analysis result is a **finding** produced by a **detector**. Views, the roadmap, history comparison and CI all read the same findings; no view computes its own.
+
+## Finding contract (v1)
+
+```
+Finding = {
+  id,                      // stable: 'find:' + fingerprint
+  fingerprint,             // hash(ruleId + canonical key), see below
+  ruleId,                  // e.g. 'cycles/file'
+  detector: { name, version },
+  severity: 'error' | 'warning' | 'info',
+  confidence: 'proven' | 'high' | 'medium' | 'low',   // proven only for deterministic detectors on resolved facts
+  assurance: 'deterministic' | 'heuristic',
+  title, explanation, recommendation, validation,    // validation = how a human can confirm or refute it
+  affected: EntityId[],
+  evidence: Evidence[],    // source ranges etc.; at least one
+  snapshot: { id, revision },
+  firstSeen, lastSeen,     // snapshot revisions, filled when compared with history/baseline
+  lifecycle: 'new' | 'existing' | 'resolved' | 'regressed',   // relative to the baseline; derived, not stored in the finding
+  suppression?: { reason, by, expires }   // V1 (M9); absent in MVP
+}
+```
+
+**Severity vs confidence.** Severity is the rule's impact as configured; confidence is how sure the detector is that the fact is true. A heuristic finding can never have `proven`. A deterministic finding on an unresolved edge is not produced; the limitation is reported instead.
+
+**Fingerprint.** `hash(ruleId + canonical key)` where the key is built only from entity IDs and rule parameters, never line numbers, so a finding survives edits elsewhere in a file. Cycles: sorted member IDs. Boundary: rule id + from entity + to entity. The key definition is part of each detector's declaration and is tested.
+
+**Lifecycle (derived against `gpm.baseline.json`).** `new` = fingerprint absent from the baseline · `existing` = present in both · `resolved` = in baseline, absent now · `regressed` = previously resolved (marked in baseline history) and present again. The baseline stores fingerprints, rule id and severity only (OD5). Suppression and accepted-risk expiry arrive in M9.
+
+**CI semantics (`gpm check`).** Exit 0: no `new` finding at or above the configured severity and analysis complete. Exit 1: such findings exist. Exit 2: analysis incomplete or failed (unparsable project, schema mismatch). Output has a human and a JSON form.
+
+**Interchange.** SARIF export is an adapter over findings (M9); the internal model is not forced into SARIF. External tool results are imported as findings with `origin: reported` and are reconciled by fingerprint only when the tool and rule are explicitly mapped, never fuzzy-matched.
+
+## Detector declaration
+
+Every detector ships a declaration (schema in `packages/model`, file next to the detector) and cannot be registered without it:
+
+| Field | Meaning |
+|---|---|
+| `ruleId`, `version` | identity |
+| `detects` | one-sentence statement of what is detected |
+| `requires` | entity/edge types, origins and assurance it needs as input |
+| `assurance` | deterministic or heuristic |
+| `limits` | known blind spots (e.g. dynamic imports with non-literal specifiers) |
+| `confidenceMeaning` | what each confidence value means for this rule |
+| `fingerprintKey` | how the canonical key is built |
+| `validation` | how to verify a report by hand |
+| `fixtures` | positive and negative fixture paths |
+| `expectedCost` | rough complexity (e.g. linear in edges) |
+
+## Detectors for the MVP
+
+| Rule | Milestone | Assurance | Input | Reports | Known limits |
+|---|---|---|---|---|---|
+| `cycles/file` | M3 | deterministic | `imports` between files | each strongly connected component with more than one file, plus one shortest representative cycle with per-edge evidence | non-literal dynamic imports and unresolved specifiers are not edges |
+| `cycles/package` | M3 | deterministic | derived package `depends_on` | package SCCs | same |
+| `boundary/forbidden-dependency` | M5 | deterministic | `imports`, config groups and rules | one finding per (from, to) pair violating a `forbid` or `allow-only` rule, with the import evidence | only as accurate as group membership in the config |
+| `boundary/deep-import` | M5 | deterministic | `imports`, `exposes` | imports that reach inside another package's non-public files | packages without declared public API are skipped and listed |
+
+**Type-only cycles** are reported with severity `warning` and a note by default, value-level cycles as `error` (proposed, OD4).
+
+## Heuristic detectors (later)
+
+SOLID smells, god modules, feature envy and dead code cannot be proven from static metrics. Each such detector must, before it is built, state its evidence, its heuristic nature, how a reviewer can confirm a hit, and a measured precision on at least two real repositories. Its findings carry `assurance: heuristic` and a `confidence` below `proven`, and the UI labels them "candidate".
+
+## Reconciling duplicates
+
+Two detectors may report the same underlying fact (for example an imported tool and a native rule). They stay separate findings and are grouped in the UI by affected entities; they are only merged when a mapping between rule ids is explicitly configured.

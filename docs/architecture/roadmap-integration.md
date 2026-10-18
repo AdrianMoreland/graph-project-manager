@@ -1,0 +1,86 @@
+# Roadmap integration
+
+`roadmap.md` is the single source of truth for planning and progress ([ADR 0003](../adr/0003-roadmap-single-source-and-verification.md)). The product reads it, renders it, lints it and verifies it; in the MVP it never writes to it.
+
+## Parsed sections
+
+The parser reads only these two sections; everything else in the file is prose and ignored.
+
+### `## Milestones`
+
+```
+### M<n>: Title
+key: value                       (single-line fields, until the first task)
+...
+- [ ] **M<n>.<k>** Task title · P0 · S
+  - depends: M1.2, OD3
+  - accept: observable, testable statement
+  - verify: cmd `command`            (zero or more verify lines)
+  - verify: file path/to/file
+  - docs: docs/architecture/overview.md
+  - status: in-progress | blocked    (optional)
+  - blocked: reason                  (required when status is blocked)
+```
+
+**Milestone fields:** `size` (S/M/L), `delivers`, `problem`, `observable`, `run`, `exit`, `limits`, `risks`, `stage` (optional: first executable version · first usable deliverable · self-hosting milestone · MVP), `detail` (`full` or `outline`).
+
+**Task line:** checkbox `[ ]` or `[x]` is the **declared** state. In-progress and blocked are expressed with the `status:` key so the file renders correctly in any markdown viewer. Priority `P0..P3` and size `S/M/L` follow the title after `·` separators.
+
+**IDs:** milestones `M<number>`, tasks `M<number>.<number>`, open decisions `OD<number>`. IDs are permanent: never renumber, never reuse. New work gets the next free number; retired work stays as a struck line with `status: dropped` rather than disappearing.
+
+### `## Open decisions`
+
+```
+- [ ] **OD1** Title
+  - blocks: M0.4, M6.4
+```
+A checked decision is resolved; its outcome is recorded in an ADR or the decisions log, and the line links to it with `docs:`.
+
+## Derived state (never written)
+
+| Item | Derived from |
+|---|---|
+| Milestone status | its tasks: not started, in progress, done (all tasks `[x]`) |
+| Current milestone | first milestone (document order) with an unfinished task |
+| Next actionable tasks | not done, not blocked, all `depends` done, in the current or earlier milestone, ordered by priority then document order |
+| Blockers | tasks with `status: blocked`, tasks whose dependency is an unresolved open decision |
+| Verification state | verification results (below) |
+
+## Verification
+
+`verify:` kinds:
+- `cmd` + backticked command: passes when the exit code is 0 (timeout default 120 s).
+- `file` + path: passes when the path exists (and is non-empty for files).
+- `finding-absent <ruleId>` and `check` (M6): pass when analysis shows no finding for the rule / `gpm check` exits 0.
+
+`gpm verify [ids|--all]` runs the checks and writes `.gpm/verification.json`: per check `{ taskId, check, passed, exitCode, durationMs, outputTail, head, treeFingerprint, at }`.
+
+**Task state shown in the UI**
+
+| State | Rule |
+|---|---|
+| Declared only | ticked (or not), no `verify:` lines, or never verified |
+| Verified | ticked, all checks passed, and recorded `head` + `treeFingerprint` equal the current ones |
+| Failed | any check failed in its latest run |
+| Stale | all checks passed earlier, but `head` or `treeFingerprint` has since changed |
+| Verify-ready | checks pass but the box is not ticked: a suggestion, never an automatic change |
+
+`treeFingerprint` = hash of the HEAD sha, `git diff HEAD` and the list of untracked files. The exact rule is settled in M2.4 with one fixture per state. A merged commit or a ticked box never counts as verification.
+
+**Security.** Only `gpm verify`, run from a terminal, executes commands. `gpm serve` has no endpoint that executes anything. Treat `roadmap.md` like the scripts section of a package.json.
+
+## Lint rules (`gpm roadmap lint`)
+
+Errors: duplicate IDs · unknown or cyclic `depends` · task without `accept` in a `detail: full` milestone · `status: blocked` without `blocked:` · malformed `verify:` · `docs:` path that does not exist · decision `blocks` unknown task. Warnings: done task without `verify:` · done task with a failed or stale verification · task `depends` on an unresolved decision but not marked blocked.
+
+## UI behaviour
+
+- Overview: milestone progress, current milestone, next actionable, blockers, open decisions, verification summary.
+- Task detail: fields, acceptance, checks with last result, dependencies and dependents, rendered linked docs; later (M4.6) links to graph entities, (M11) files and tests.
+- Dependency view: small DAG of tasks.
+- Parse issues are shown inline; the page renders whatever parsed.
+- Works with no `.gpm/` directory, no snapshot and no network.
+
+## After the MVP
+
+M11 adds `files:`/`tests:` keys with link-rot lint, and decides whether the UI may write status back. Write-back must go through the same parser, lint the result before saving, and edit only the targeted line, so the file stays the only copy of state.

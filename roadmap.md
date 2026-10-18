@@ -1,0 +1,699 @@
+# Graph Project Manager Roadmap
+
+Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
+
+**Last consolidated:** 2026-10-18 · M0 done (declared; verified by running the commands by hand, `gpm verify` arrives in M2); the CI workflow has not run yet because no remote exists
+
+## How to read this
+
+- **Priority:** P0 blocks other work · P1 high value, next · P2 planned · P3 idea.
+- **Size:** S (≤ 2 days) · M (3 to 5 days) · L (1+ week). A guess at 10 to 20 h/week, not a promise.
+- **Checkbox** = declared progress only. **Verified** progress comes from the task's `verify:` checks run by `gpm verify` (M2). Until M2 exists, nothing is verified, and this file says so.
+- `depends:` = do not start before that item. Task and decision IDs are stable labels, not a queue; work in milestone order.
+- Milestone status is derived from its tasks and is never written down, so there is one copy of state.
+
+---
+
+## 1. Project overview
+
+**Vision.** A graph-driven codebase intelligence platform: one shared, evidence-backed model of a codebase, explored through several connected views (roadmap, dependency graph, matrix, findings), from architecture down to file and line.
+
+**Central principle.** One model, many views. Selecting a package, file, finding or task keeps its context in every other view. Every fact carries its provenance: declared, inferred from source, observed at runtime, reported by an external tool, or unknown. A heuristic is never presented as a proven defect.
+
+**Working-software-first.** Small real vertical slices on real repositories; each milestone leaves a working, independently useful product.
+
+**Goals**
+1. Manage its own development: the roadmap is a first-class view, available before any analysis exists.
+2. Analyse TypeScript/JavaScript monorepos (this repo, Finally, Goldilocks) and report deterministic architectural findings with source evidence.
+3. Track findings over time with baselines and gate CI on new ones.
+4. Grow incrementally into quality, history, contract, data and security analysis without reworking the model.
+
+**Non-goals (for now)**
+- Hosted or multi-user product, authentication, billing.
+- Languages other than TS/JS. A Jira replacement. Editing the roadmap from the UI.
+- Runtime/production instrumentation, security scanning, database introspection (all Later).
+- Claiming a system is secure or well designed because no finding was reported.
+
+**Users.** Initially one developer (the owner) on local repositories. The data formats stay portable so a team or hosted path is not blocked.
+
+**Core use cases**
+1. "Where am I in the build, what is next, what is blocked, and is it actually done?" (roadmap viewer, verification)
+2. "How is this repo wired, and where are the cycles?" (graph, DSM, findings)
+3. "Does a change break our intended boundaries, and what does it affect?" (rules, blast radius)
+4. "What is new since the baseline?" (diff, CI gate)
+
+**Success criteria** (measurable, see section 4)
+- M1: the owner stops tracking progress anywhere except `roadmap.md`.
+- M3: the tool scans its own repo and Finally; a known cycle in a fixture is found with correct file and line evidence.
+- M6: CI fails on a newly introduced cycle or boundary violation and passes on the baseline.
+
+---
+
+## 2. Decisions log
+
+### Confirmed (2026-10-18)
+| # | Decision | Detail |
+|---|---|---|
+| CD1 | Audience | Personal tool, product-ready later; no auth/hosting in MVP |
+| CD2 | Languages | TS/JS monorepos only; graph model is language-neutral |
+| CD3 | Execution | Local CLI `gpm` + local web UI; file-backed JSON snapshots; no DB or hosted backend ([ADR 0001](docs/adr/0001-local-first-file-snapshots.md)) |
+| CD4 | First slice | Roadmap viewer first, analysis on the same repo second |
+| CD5 | Roadmap source | `roadmap.md`, strict format, parsed directly; viewer read-only in MVP, write-back is a later decision ([ADR 0003](docs/adr/0003-roadmap-single-source-and-verification.md)) |
+| CD6 | Verified progress | Per-task `verify:` checks run by `gpm verify`; UI separates Declared from Verified |
+| CD7 | First finding | Circular dependencies (file and package level), then boundary rules |
+| CD8 | MVP scope | Roadmap viewer, verification, import + package graph, cycles, source evidence, ego graph + blast radius, package DSM, boundary rules incl. public-API/deep-import, snapshot diff + baseline, CI gate |
+| CD9 | Compiler API | Own extractor on pinned TypeScript 6.x compiler API; no ts-morph; dependency-cruiser only as test oracle ([ADR 0002](docs/adr/0002-typescript-compiler-api-extractor.md)) |
+| CD10 | Corpora | Finally and Goldilocks, read-only, plus committed fixtures |
+| CD11 | Capacity | 10 to 20 h/week |
+| CD12 | Name | "Graph Project Manager", CLI `gpm`; the name is easy to change |
+| CD13 | Repo | Local git repo, no remote yet; no tool attribution in tracked files |
+
+### Assumptions (not yet validated)
+- AS1. Finally and Goldilocks scan in tens of seconds, not minutes. Checked in M3.
+- AS2. The pinned TS 6.x compiler API resolves path aliases and workspace packages in these repos. Checked in M3.3 and M3.5.
+- AS3. Cytoscape.js renders the package graph and an ego graph acceptably; the full file graph may need collapsing. Decided by the spike in M3.9.
+
+### Rejected alternatives
+- Graph database (Neo4j and similar): query patterns are traversals over thousands of nodes; in-memory graphs over JSON snapshots suffice ([ADR 0001](docs/adr/0001-local-first-file-snapshots.md)).
+- ts-morph / building on dependency-cruiser's output: TS 7 risk and no control over IDs and evidence ([ADR 0002](docs/adr/0002-typescript-compiler-api-extractor.md)).
+- Markdown + YAML blocks, or YAML source with generated markdown: noisier or drift-prone.
+- Heuristic linking of tasks to tests/commits as "verification": contradicts the no-heuristic-as-proof principle.
+- Plugin system before a second real extractor exists; multi-language support before TS works well.
+
+---
+
+## 3. Requirements
+
+### Functional
+- F-R1. Render the roadmap: phases/milestones, tasks, priority, dependencies, acceptance criteria, status, blockers, open decisions, current milestone, next actionable tasks.
+- F-R2. Show declared vs verified progress per task and run verification on demand.
+- F-R3. Scan a TS/JS monorepo into a typed snapshot of packages, directories, files and import edges, each edge with provenance and source evidence.
+- F-R4. Detect circular dependencies; evaluate configured boundary rules; produce findings with the standard contract.
+- F-R5. Navigate finding → graph/matrix → file → source lines without losing context.
+- F-R6. Compare two snapshots and classify findings against a baseline; exit non-zero in CI on new errors.
+- F-R7. Search entities (packages, files, findings, tasks).
+
+### Non-functional
+- Offline; source code never leaves the machine; server binds to 127.0.0.1 only.
+- Deterministic: scanning the same revision twice yields identical snapshot content (timestamps excluded).
+- Honest: unsupported or unresolved input produces explicit limitations and coverage numbers, never implied completeness.
+- Roadmap view works with no analysis data and no database.
+- Accessibility: keyboard-navigable lists and matrix, no colour-only encodings.
+- **Performance targets (proposed, to be agreed in OD2 after M3 measurement):** scan of Finally ≤ 30 s cold on the owner's machine; UI interactive (≤ 100 ms response to selection) on graphs up to 5,000 nodes after collapse; roadmap page ≤ 1 s.
+
+### Supported environments
+Windows 10 (primary), macOS/Linux expected to work; Node active LTS; git ≥ 2.x on PATH; a modern evergreen browser.
+
+### Privacy and security
+- No telemetry, no network calls in the default path, no third-party keys.
+- `gpm serve` never executes commands; only `gpm verify` runs `verify:` commands, and only when invoked from the terminal ([roadmap-integration](docs/architecture/roadmap-integration.md)).
+- Secrets and `.env` files are never read by the extractor; scanned paths respect `.gitignore`.
+- Snapshots contain file paths and line ranges, not source text; source is read on demand from git/working tree.
+
+### Explicit exclusions
+Everything under "Later" and "Rejected" in section 5.
+
+---
+
+## 4. Delivery stages and demo
+
+| Stage | Reached at | Meaning | Acceptance (distinct) |
+|---|---|---|---|
+| First executable version | **M1 exit** | App runs against real data: this repo's `roadmap.md` | `gpm serve` renders the real roadmap; `gpm roadmap lint` passes on it |
+| First usable deliverable | **M3 exit** | End-to-end valuable workflow on real repos | Scan → graph → cycle finding → source evidence, plus the roadmap, on this repo and Finally |
+| Self-hosting milestone | **M3 exit** (roadmap + verification from M2, own-code analysis from M3) | Own roadmap and own code analysed by the product | `gpm scan .` of this repo shown in the UI; progress states come from `gpm verify` |
+| MVP | **M6 exit** | Reliable enough for daily use and CI | CI gate, baseline, diff, boundary rules, ego/blast radius, DSM all working |
+| Subsequent releases | M7+ | Quality, history, workflow, frameworks | Per milestone |
+
+Estimated calendar at 10 to 20 h/week (±40%): M1 exit ≈ week 3, M3 exit ≈ week 9, M6 exit ≈ week 14.
+
+**Demonstration scenario (M3 exit)**
+1. `pnpm gpm serve`, open the printed local URL; Roadmap shows M3 tasks with Declared and Verified badges, the current milestone, next actionable tasks and a blocker.
+2. `pnpm gpm scan fixtures/cycles-basic`; Findings lists one `cycles/file` finding; open it; the evidence panel shows the import lines of each edge in the cycle; the graph highlights the cycle.
+3. `pnpm gpm scan <path to Finally>` (read-only); the package graph renders; coverage panel shows scanned/skipped/unresolved counts.
+4. `pnpm gpm scan .` shows this tool's own package graph.
+
+---
+
+## 5. Feature inventory
+
+Status is not repeated here: it is derived from the milestone tasks and shown in the viewer, so there is one copy of state. **Class:** MVP · V1 (after the core workflow is reliable) · Later (needs new data sources) · Deferred · Rejected. **Evidence kind** uses the model's provenance values (see [graph-model](docs/architecture/graph-model.md)).
+
+### Roadmap and self-hosting
+| ID | Feature | Class | Milestone | Data source | Validation |
+|---|---|---|---|---|---|
+| R1 | Roadmap parse + lint | MVP | M1 | `roadmap.md` (declared) | golden fixtures, lint on own file |
+| R2 | Roadmap viewer: milestones, tasks, deps, blockers, decisions, current/next | MVP | M1 | declared | e2e smoke |
+| R3 | Task dependency visualisation | MVP | M1 | declared | fixture DAG test |
+| R4 | Doc links from tasks (render linked markdown) | MVP | M1 | declared | link-check in lint |
+| R5 | Verification runner + Declared/Verified/Stale/Failed states | MVP | M2 | reported (own runner) | fixtures per state |
+| R6 | Verify kind `finding-absent` / `check` | MVP | M6 | derived from analysis | integration test |
+| R7 | Task → file/test evidence links, link-rot checks | V1 | M11 | declared + inferred | link-check |
+| R8 | UI write-back of status | Deferred | n/a | n/a | needs validated write-back design |
+
+### A. Overview and navigation
+| ID | Feature | Class | Milestone | Data source | Validation |
+|---|---|---|---|---|---|
+| A1 | Findings explorer (filter severity/rule/lifecycle) | MVP | M3, M6 | findings | e2e |
+| A2 | Entity registry + search | MVP | M4 | snapshot | unit + e2e |
+| A3 | Cross-view selection, breadcrumbs, URL-held context | MVP | M4 | snapshot | e2e navigation |
+| A4 | Source evidence viewer | MVP | M3 | git/working tree | evidence-range tests |
+| A5 | Coverage/limitations + freshness indicators | MVP | M3 | extractor report | fixtures with unresolved imports |
+| A6 | Snapshot/baseline picker | MVP | M6 | snapshots | e2e |
+| A7 | Metric overlays | V1 | M7 | metrics | n/a |
+| A8 | Saved custom views | Deferred | n/a | n/a | revisit after daily use |
+
+### B. Architecture and dependencies
+| ID | Feature | Class | Milestone | Data source | Validation |
+|---|---|---|---|---|---|
+| B1 | Workspace package graph | MVP | M3 | package.json (declared) + imports (inferred) | fixtures + oracle |
+| B2 | File-level import graph | MVP | M3 | source (inferred, deterministic) | oracle vs dependency-cruiser |
+| B3 | Circular dependency explorer | MVP | M3 | derived | golden cycles |
+| B4 | Ego graph + blast radius | MVP | M4 | derived | closure tests |
+| B5 | Dependency Structure Matrix (packages/folders) | MVP | M4 | derived | ordering/partition tests |
+| B6 | Boundary/layer rules, public-API and deep-import checks | MVP | M5 | config (declared) + imports | pos/neg fixtures |
+| B7 | Barrel/re-export analysis | V1 | M7 | source | fixtures |
+| B8 | Instability/abstraction/coupling metrics | V1 | M7 | derived | justified per metric |
+| B9 | C4 diagrams, ports-and-adapters, route/screen trees | Later | n/a | needs declared architecture + framework extractors | n/a |
+| B10 | Symbol-level call graph | Later | n/a | type-aware extraction | n/a |
+
+### C. API contracts and data lineage
+| ID | Feature | Class | Milestone | Notes |
+|---|---|---|---|---|
+| C1 | Endpoint inventory (NestJS), client→endpoint matrix | V1 | M10 | framework extractor, second real extractor |
+| C2 | Zod contract vs client drift | V1 | M10 | Finally-style shared contracts |
+| C3 | Field lineage, versions skew, over-fetching | Later | n/a | needs C1/C2 and runtime data |
+
+### D. Database and data ownership
+| ID | Feature | Class | Milestone | Notes |
+|---|---|---|---|---|
+| D1 | Prisma schema entities, ER diagram | V1 | M10 | declared schema only; no live DB |
+| D2 | Module→table CRUD matrix | V1 | M10 | inferred, heuristic; labelled so |
+| D3 | RLS policy inventory | Later | n/a | declared ≠ enforced; needs migrations parsing |
+| D4 | Live DB drift, query stats, sensitive data lineage | Later | n/a | needs DB connection and runtime data |
+
+### E. Runtime observability
+| ID | Feature | Class | Notes |
+|---|---|---|---|
+| E1 | Traces, latency, N+1, SLOs, Web Vitals | Later | optional capability after structural model proves reliable; needs OpenTelemetry ingestion |
+
+### F. Code quality and design smells
+| ID | Feature | Class | Milestone | Notes |
+|---|---|---|---|---|
+| F1 | Size/complexity metrics, treemap | V1 | M7 | deterministic metrics |
+| F2 | Unused exports / dead code | V1 | M7 | heuristic around dynamic use; labelled |
+| F3 | God module candidates, feature envy, SOLID review candidates | Later | n/a | heuristic only; every detector needs declared evidence, limits and a validation method before building |
+| F4 | Clone detection | Deferred | n/a | existing tools exist; evaluate import instead |
+
+### G. Security
+| ID | Feature | Class | Notes |
+|---|---|---|---|
+| G1 | Guard matrix, IDOR candidates, taint paths, secret exposure | Later | needs framework extractors; findings must communicate uncertainty |
+| G2 | Dependency vulnerabilities | Later | import from an existing scanner (reported), not reimplemented |
+
+### H. Git history
+| ID | Feature | Class | Milestone | Notes |
+|---|---|---|---|---|
+| H1 | Snapshot compare with stable layout | MVP | M6 | positions seeded from the baseline |
+| H2 | Hotspots, change coupling | V1 | M8 | git log ingestion |
+| H3 | PR impact report | V1 | M8 | diff + blast radius |
+| H4 | Architecture drift trend | V1 | M8 | needs multiple retained snapshots |
+
+### I. Testing and QA
+| ID | Feature | Class | Notes |
+|---|---|---|---|
+| I1 | Coverage import, test-to-module matrix, patch coverage | V1 | not scheduled; imported (reported), never reimplemented |
+| I2 | Mutation results, flaky analysis | Later | external tools |
+
+### J. Third-party dependencies
+| ID | Feature | Class | Notes |
+|---|---|---|---|
+| J1 | Direct/transitive graph, duplicate versions, dead dependencies | V1 | lockfile data is cheap once packages exist |
+| J2 | Licence policy, bundle footprint, reachability | Later | |
+
+### K. Delivery and workflow
+| ID | Feature | Class | Milestone | Notes |
+|---|---|---|---|---|
+| K1 | CI gate | MVP | M6 | exit codes + JSON |
+| K2 | Findings lifecycle (new/existing/resolved/regressed) | MVP | M6 | baseline file |
+| K3 | Suppression, accepted risk with expiry, annotations | V1 | M9 | |
+| K4 | SARIF export | V1 | M9 | export only; not the internal model |
+| K5 | Issue tracker correlation, deployments | Later | n/a | |
+
+### L. Future extensions
+IaC/cloud mapping, cost, visual regression, accessibility analysis, documentation currency checks, natural-language queries and generated explanations: **Later**. Any generated content must be labelled and must never replace deterministic evidence.
+
+---
+
+## 6. Technology stack
+
+Versions: use the current stable release at M0, pin in the lockfile, record in M0.5. No versions are asserted here before they are verified.
+
+| Concern | Choice | Reason | Revisit when |
+|---|---|---|---|
+| Language | TypeScript strict, ESM, Node active LTS | same stack as the analysed repos; one language end to end | n/a |
+| Import extraction | `typescript` 6.x compiler API, pinned, used directly | exact module resolution, line/col evidence; TS 7's programmatic API is not stable yet ([ADR 0002](docs/adr/0002-typescript-compiler-api-extractor.md)) | stable TS 7.1+ API |
+| Schemas/contracts | Zod 4 in `@gpm/model` | single source of truth for snapshot, finding, roadmap, API shapes | n/a |
+| Workspace | pnpm workspaces + turbo | matches Finally conventions | n/a |
+| Build / test | tsup, Vitest; Playwright for e2e | | |
+| Lint / format | ESLint + Prettier | | |
+| Roadmap parser | custom line-based parser | the format is simple and strict; gives line numbers for lint | format outgrows lines |
+| Server | small Node HTTP server (Hono is the default candidate, confirm in M0) | read-only JSON API + SSE + static SPA | |
+| Web | React + Vite; router decided in M1 (TanStack Router as in Finally by default) | | |
+| Graph views | Cytoscape.js for node-link; custom SVG for DSM | analysis-oriented; Sigma.js (WebGL) is the fallback if the M3.9 spike fails | spike result |
+| Storage | JSON snapshots in `.gpm/` + tracked `gpm.baseline.json` | no DB until a query pattern needs one ([ADR 0001](docs/adr/0001-local-first-file-snapshots.md)) | multi-snapshot queries too slow |
+| Test oracle | dependency-cruiser (devDependency, tests only) | independent cross-check of import edges | |
+| Cycles | own Tarjan SCC | tiny, deterministic, testable | |
+
+---
+
+## 7. System architecture
+
+Full detail: [overview](docs/architecture/overview.md), [graph model](docs/architecture/graph-model.md), [findings model](docs/architecture/findings-model.md), [roadmap integration](docs/architecture/roadmap-integration.md).
+
+```mermaid
+flowchart LR
+  subgraph Sources
+    RM[roadmap.md]
+    SRC[Source repo + git]
+    CFG[gpm.config.json]
+  end
+  RM --> RP[roadmap parser + lint]
+  SRC --> EX[TS extractor]
+  EX --> SNAP[(Snapshot JSON)]
+  CFG --> DET
+  SNAP --> DET[Detectors: cycles, boundaries]
+  DET --> FIND[Findings]
+  SNAP --> API
+  FIND --> API[gpm serve: read-only API]
+  RP --> API
+  VER[gpm verify] --> RES[(verification.json)]
+  RES --> API
+  API --> UI[Web UI: roadmap, graph, DSM, findings, evidence]
+  FIND --> CI[gpm check: exit codes]
+```
+
+Dependency direction inside the repo (also the first boundary-rule config we dogfood in M5): `model` ← `roadmap`, `analysis`, `extractor-ts` ← `cli` (and `server`); `web` depends on `model` only and talks to the server over HTTP.
+
+---
+
+## 8. Data model and interfaces
+
+Documented in [graph-model](docs/architecture/graph-model.md) and [findings-model](docs/architecture/findings-model.md). Initial subset: Repository, Snapshot, Package, Directory, File, ExternalPackage; edges `contains`, `imports`, `depends_on`; findings with evidence. Roadmap entities (Milestone, Task, Decision) live in the same model as `declared` facts but are parsed separately and never require a snapshot. Interfaces: extractor → snapshot (file format), detector contract (`Detector.run(snapshot, config) → Finding[]`), server JSON API validated by the same Zod schemas on both ends.
+
+---
+
+## 9. Testing and quality strategy
+
+| Level | What | Tools |
+|---|---|---|
+| Unit | pure functions: parser, lint rules, SCC, closure, DSM ordering, diff | Vitest |
+| Golden fixtures | tiny repos in `fixtures/` with a committed `expected.snapshot.json` and `expected.findings.json`; any change to expectations is reviewed as a diff | Vitest + fixtures |
+| Oracle | our import edges vs dependency-cruiser on fixtures and (manually, read-only) on Finally; every difference explained in a test or a limitation | Vitest |
+| Reproducibility | scan the same revision twice → equal content hash (timestamps excluded) | Vitest |
+| Evidence accuracy | every edge/finding evidence range, when resolved against the source, contains the claimed import text | Vitest over fixtures |
+| Identity stability | rename/move fixtures: IDs defined by path are stable across unrelated commits; moves show as remove+add until rename tracking exists (documented) | Vitest |
+| Baseline/diff | fixtures with added/removed/unchanged edges and findings → correct lifecycle classes | Vitest |
+| Detector quality | each detector has positive and negative fixtures; valid imports under the configured rules yield zero findings (precision); known violations are all found (recall). Measured per detector in its declaration | Vitest |
+| Failure handling | unparsable file, unresolved import, missing tsconfig → explicit limitation entries and non-zero `gpm check` code 2, never silent | Vitest |
+| Roadmap | parse/lint goldens, derived-state fixtures, render smoke with and without analysis data | Vitest + Playwright |
+| Performance | benchmark script on Finally recording scan time and node/edge counts; tracked in D2 | script, manual |
+| E2E | open roadmap; open finding → evidence; DSM cell → edge → file | Playwright |
+
+Quality gate for every milestone: `pnpm turbo run typecheck lint test build` plus the milestone's own `verify:` commands.
+
+---
+
+## 10. Engineering workflow
+
+Defined in [docs/ENGINEERING.md](docs/ENGINEERING.md) (start a task, plan, implement in vertical slices, test, review the diff, update docs and ADRs, update this roadmap, commit). Roadmap changes are focused edits to the affected task lines, never a rewrite.
+
+---
+
+## 11. Risks
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| TS 7 replaces the compiler API (extractor breaks or pins to 6.x indefinitely) | high | pin 6.x, ADR 0002, `@typescript/typescript6` compat package as fallback, revisit trigger recorded; model is extractor-independent |
+| Extraction misses edges (path aliases, project references, `require`, dynamic imports) | high | oracle tests, explicit unresolved/limitation entries, coverage panel |
+| Unstable identities across commits | medium | path-based IDs in MVP; rename tracking deferred and documented |
+| Large graphs unusable | medium | collapse by package/directory, ego graph default, DSM, spike M3.9, Sigma fallback |
+| False positives from rules | medium | deterministic detectors only in MVP; fixtures pos/neg; configurable rules |
+| Roadmap/docs drift | medium | lint (dangling links, unknown deps), verify checks, one source of state |
+| `verify:` commands run arbitrary code from a markdown file | medium | only the terminal command runs them, never the server/UI; same trust level as package scripts; documented |
+| Premature infrastructure/abstraction | medium | each milestone adds only what its slice needs; plugin system waits for the second extractor (M10) |
+| Scope creep from the feature universe | medium | inventory classes; new work becomes a task or decision, not silent scope |
+| Windows path/line-ending issues | low | normalise to POSIX paths and LF in the model; Windows is the primary dev machine so CI should also run a Windows job (D1) |
+
+---
+
+## Milestones
+
+### M0: Workspace skeleton
+size: S
+delivers: an empty but green monorepo with CLI entry point and CI definition
+problem: later milestones need a working build, test and lint loop before any feature code
+observable: a clean clone passes the full check and prints the CLI version
+run: `pnpm install && pnpm turbo run typecheck lint test build && pnpm gpm --version`
+exit: all M0 tasks done and the full check green from a clean clone
+limits: no product functionality
+risks: tool version churn; keep to current stable releases and record them
+detail: full
+
+- [x] **M0.1** pnpm workspace, turbo pipeline, strict TS base config, Node engines field · P0 · S
+  - accept: `pnpm install --frozen-lockfile` succeeds from a clean clone; `tsc --noEmit` passes in every package
+  - verify: cmd `pnpm install --frozen-lockfile`
+- [x] **M0.2** ESLint, Prettier, Vitest wired with one real passing test per package · P0 · S
+  - depends: M0.1
+  - accept: `pnpm turbo run typecheck lint test` passes; a deliberately failing test or lint error fails the run
+  - verify: cmd `pnpm turbo run typecheck lint test`
+- [x] **M0.3** `packages/model`, `packages/cli`, `apps/web` created as empty buildable packages; `gpm --version` works via tsup build · P0 · S
+  - depends: M0.2
+  - accept: `pnpm gpm --version` prints the package version
+  - verify: cmd `pnpm gpm --version`
+- [x] **M0.4** CI workflow running the full check on pull requests, including a Windows job · P1 · S
+  - depends: M0.3, OD1
+  - accept: workflow file exists and runs the same command as local
+  - verify: file `.github/workflows/ci.yml`
+- [x] **M0.5** Record verified versions (Node LTS, TypeScript 6.x patch, Zod, Vitest, Playwright, server and router choices) and the dependency-update policy in `docs/ENGINEERING.md` · P1 · S
+  - depends: M0.1
+  - accept: every pinned tool has a version and a one-line reason; server and router choices are final
+  - verify: file `docs/ENGINEERING.md`
+
+### M1: Roadmap viewer
+size: M
+stage: first executable version
+delivers: `gpm serve` shows this roadmap with phases, tasks, dependencies, blockers and open decisions; `gpm roadmap lint` guards the format
+problem: track the build in the product itself and stop maintaining a separate progress list
+observable: open the local URL and see the current milestone, next actionable tasks and blockers from the real `roadmap.md`, updating when the file is saved
+run: `pnpm gpm roadmap lint roadmap.md` and `pnpm gpm serve`
+exit: M1 tasks done; the owner tracks progress only in `roadmap.md`
+limits: read-only; progress is declared only (no verification until M2); no analysis data
+risks: parser too strict or too loose for hand-edited markdown; mitigate with lint messages that say what to fix and where
+detail: full
+
+- [ ] **M1.1** Roadmap Zod schemas in `@gpm/model`: Milestone, Task, Decision, VerifySpec, ParseIssue · P0 · S
+  - depends: M0.3
+  - accept: schemas export inferred types; invalid shapes are rejected in tests
+  - verify: cmd `pnpm --filter @gpm/model test`
+- [ ] **M1.2** Line-based parser for the `## Milestones` and `## Open decisions` sections returning typed data with source line numbers · P0 · M
+  - depends: M1.1
+  - accept: golden fixtures parse to expected JSON; unknown keys, bad IDs and malformed tasks yield issues with line numbers, not exceptions
+  - verify: cmd `pnpm --filter @gpm/roadmap test`
+  - docs: docs/architecture/roadmap-integration.md
+- [ ] **M1.3** `gpm roadmap lint` rules: duplicate IDs, unknown or cyclic `depends`, missing `accept` on full-detail tasks, bad `verify` syntax, dangling `docs` links, done-without-verify warning · P0 · S
+  - depends: M1.2
+  - accept: each rule has a failing and a passing fixture; the real `roadmap.md` lints clean
+  - verify: cmd `pnpm gpm roadmap lint roadmap.md`
+- [ ] **M1.4** `gpm serve`: loopback-only server, `GET /api/roadmap` (parsed on request), SSE reload when the file changes, serves the built SPA · P0 · M
+  - depends: M1.2
+  - accept: binds 127.0.0.1 only; response validates against the shared Zod schema; saving the file updates an open page without manual refresh
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M1.5** Web shell and roadmap overview: milestone progress, current milestone (first with unfinished tasks), next actionable tasks (open and all dependencies done), blocked tasks, open decisions · P0 · M
+  - depends: M1.4
+  - accept: against the fixture roadmap, current milestone and next-task lists match the expected values
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M1.6** Task detail: description, acceptance criteria, verify checks (listed, not run), dependencies and dependents, linked docs rendered · P1 · M
+  - depends: M1.5
+  - accept: selecting a task shows all fields; a linked markdown doc renders in place
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M1.7** Task dependency graph view (small DAG, Cytoscape.js) · P1 · S
+  - depends: M1.5
+  - accept: nodes are tasks, edges are `depends`, selecting a node opens the task detail
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M1.8** Graceful states: works with no `.gpm/` directory; shows "analysis not run" panels instead of errors; shows parse issues instead of a blank page · P0 · S
+  - depends: M1.5
+  - accept: a fixture roadmap with errors renders with the issues listed; no `.gpm/` produces no console errors
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M1.9** Playwright smoke test: serve the fixture roadmap and assert current milestone, a blocker and a task detail · P1 · S
+  - depends: M1.6
+  - accept: test passes locally and in CI
+  - verify: cmd `pnpm test:e2e`
+
+### M2: Verification
+size: M
+delivers: `gpm verify` runs each task's `verify:` checks; the UI separates Declared from Verified, Stale and Failed
+problem: a ticked box is not proof; know what is actually working
+observable: untick a deliberately broken check and the task shows Failed; fix and re-run and it shows Verified; commit and it shows Stale
+run: `pnpm gpm verify M0.1` and `pnpm gpm verify --all`
+exit: M2 tasks done; M0 and M1 tasks show Verified where checks exist
+limits: only `cmd` and `file` check kinds; `finding-absent` and `check` arrive in M6
+risks: freshness rules too strict or too loose; mitigate with fixtures for each state and the ADR 0003 definition
+detail: full
+
+- [ ] **M2.1** Check runner for `cmd` (exit code 0, timeout, truncated output) and `file` (exists) · P0 · M
+  - depends: M1.2
+  - accept: pass, fail, timeout and missing-file fixtures behave as specified; output is truncated safely
+  - verify: cmd `pnpm --filter @gpm/roadmap test`
+- [ ] **M2.2** Results file `.gpm/verification.json`: per check result, exit code, duration, HEAD commit, working-tree fingerprint · P0 · S
+  - depends: M2.1
+  - accept: schema validated; fingerprint changes when HEAD or the working-tree diff changes
+  - verify: cmd `pnpm --filter @gpm/roadmap test`
+- [ ] **M2.3** `gpm verify [taskId...|--all]` CLI; terminal only, never triggered by the server · P0 · S
+  - depends: M2.2
+  - accept: exit code is non-zero when any requested check fails; the server exposes no execution endpoint
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M2.4** Derived task state: declared-only, verified, failed, stale, and "checks pass but not ticked" suggestion · P0 · M
+  - depends: M2.2
+  - accept: one fixture per state; precise freshness rule documented in the ADR
+  - verify: cmd `pnpm --filter @gpm/roadmap test`
+  - docs: docs/adr/0003-roadmap-single-source-and-verification.md
+- [ ] **M2.5** UI: state badges, filter by state, per-check results with timestamp and commit · P1 · S
+  - depends: M2.4, M1.6
+  - accept: all states render distinctly without relying on colour alone
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M2.6** Add real `verify:` checks to all completed M0 and M1 tasks and run them · P1 · S
+  - depends: M2.3
+  - accept: `gpm verify --all` passes on a clean tree; the viewer shows those tasks as Verified
+  - verify: cmd `pnpm gpm verify --all`
+
+### M3: Scan, cycles and source evidence
+size: L
+stage: first usable deliverable, self-hosting milestone
+delivers: scan a TS monorepo into a snapshot, see its package and file graph, find circular dependencies and open the exact import lines as evidence; scan this repo
+problem: understand how a repo is wired and where its cycles are
+observable: the demonstration scenario in section 4
+run: `pnpm gpm scan <path>` and `pnpm gpm serve`
+exit: M3 tasks done; oracle diff on Finally is fully explained; self-scan works; spike result recorded
+limits: static imports only; no rename tracking; no boundary rules; no baseline
+risks: resolution gaps (paths, project references); mitigate with oracle tests and limitation entries. Size may require splitting into M3a (M3.1 to M3.6) and M3b (M3.7 to M3.11)
+detail: full
+
+- [ ] **M3.1** Model: Repository, Snapshot, Package, Directory, File, ExternalPackage; `contains`, `imports`, `depends_on`; provenance, assurance, evidence; stable ID rules; schema version · P0 · M
+  - depends: M1.1
+  - accept: schemas and ID builders tested; IDs are POSIX-normalised and path-based
+  - verify: cmd `pnpm --filter @gpm/model test`
+  - docs: docs/architecture/graph-model.md
+- [ ] **M3.2** Workspace and project discovery: pnpm/npm workspaces, package.json deps, tsconfig files, `paths`, project references; respects `.gitignore` · P0 · M
+  - depends: M3.1
+  - accept: fixtures with workspaces and aliases yield the right packages and file membership
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+- [ ] **M3.3** Import extractor on the pinned TS compiler API: static import, `export … from`, literal dynamic `import()`, `require`, type-only flag, resolution including aliases and workspace packages; unresolved imports recorded with a reason; evidence line/column ranges · P0 · L
+  - depends: M3.2
+  - accept: every edge has evidence whose range contains the import text; non-literal dynamic imports become limitations, not edges
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+  - docs: docs/adr/0002-typescript-compiler-api-extractor.md
+- [ ] **M3.4** Snapshot writer and reader (deterministic ordering, schema version) and `gpm scan [path]` · P0 · M
+  - depends: M3.3
+  - accept: two scans of the same revision have equal content hash apart from timestamps
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M3.5** Oracle test against dependency-cruiser on fixtures; documented read-only comparison on Finally with every difference explained · P0 · M
+  - depends: M3.4
+  - accept: no unexplained edge differences on fixtures; Finally differences listed in `docs/notes/oracle-finally.md`
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+- [ ] **M3.6** Cycle detector (Tarjan SCC) at file and package level, type-only-cycle distinction, finding contract v1, fingerprints, detector declaration · P0 · M
+  - depends: M3.4
+  - accept: fixtures: simple cycle, nested SCC, type-only cycle, barrel cycle, and a DAG with zero findings
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+  - docs: docs/architecture/findings-model.md
+- [ ] **M3.7** Server: snapshot, findings, entity APIs validated by shared schemas; web: findings explorer (list, filter, detail); `gpm findings` CLI lists the same findings · P0 · M
+  - depends: M3.6, M1.5
+  - accept: opening a finding shows its affected entities and evidence list
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M3.8** Source evidence viewer: lines read from the scanned revision (git) or the working tree with a mismatch warning · P0 · M
+  - depends: M3.7
+  - accept: clicking an evidence item shows the correct lines highlighted; a changed file shows a visible staleness warning
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M3.9** Graph view (package graph, file graph) with cycle highlight; performance spike on Finally's file graph; record result and choose Cytoscape.js or Sigma.js · P1 · M
+  - depends: M3.7
+  - accept: spike notes in `docs/notes/graph-spike.md` with node/edge counts and frame behaviour; decision OD3 resolved
+  - verify: file `docs/notes/graph-spike.md`
+- [ ] **M3.10** Coverage and limitations panel: scanned/skipped/unresolved counts, snapshot time and revision, analysis-not-run states · P1 · S
+  - depends: M3.7
+  - accept: fixture with unresolved imports shows nonzero counts and reasons
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M3.11** Self-analysis: `gpm scan .` of this repo works and is viewable · P0 · S
+  - depends: M3.9
+  - accept: package graph of this repo matches the intended dependency direction in section 7
+  - verify: cmd `pnpm gpm scan .`
+
+### M4: Explorer
+size: M
+delivers: ego graph with blast radius, package DSM, search and cross-view navigation
+problem: move between views without losing context and answer "what does this affect"
+observable: select a file, see its dependents, jump to its package in the DSM, open its findings
+run: `pnpm gpm serve`
+exit: M4 tasks done
+limits: file and package level only; no symbols
+risks: dense graphs; mitigate with collapse-by-package and default ego depth
+detail: full
+
+- [ ] **M4.1** Entity registry and search (⌘K) over packages, files, findings, tasks · P1 · M
+  - depends: M3.7
+  - accept: typing a file name finds it; selecting navigates to its detail view
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M4.2** Ego graph with direct dependencies, dependents and transitive blast radius, depth control · P0 · M
+  - depends: M3.9
+  - accept: blast radius equals the reverse transitive closure on fixtures
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+- [ ] **M4.3** Package/folder DSM with cycle highlighting and cell→edges→evidence drill-down · P0 · M
+  - depends: M3.6, M3.7
+  - accept: ordering puts a known layered fixture in lower-triangular form; cycles are marked
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+- [ ] **M4.4** Selection held in the URL; breadcrumbs; finding→graph→file→evidence navigation · P0 · M
+  - depends: M4.2
+  - accept: reload restores the selected entity and view
+  - verify: cmd `pnpm test:e2e`
+- [ ] **M4.5** Dense-graph handling: collapse by package/directory, edge filtering, stable layout seed · P1 · M
+  - depends: M3.9
+  - accept: Finally's file graph is usable after collapse per the OD2 interactivity target
+  - verify: file `docs/notes/graph-spike.md`
+- [ ] **M4.6** Link roadmap tasks to graph context where a task names an entity (`docs:` to a doc, selection by ID) · P2 · S
+  - depends: M4.4, M1.6
+  - accept: a task detail can open an entity view by ID
+  - verify: cmd `pnpm --filter @gpm/web test`
+
+### M5: Boundary rules
+size: M
+delivers: configurable dependency rules, public-API and deep-import checks, shown as findings and overlays
+problem: detect when real dependencies violate intended architecture
+observable: a forbidden import in a fixture is reported with the rule and evidence; valid imports report nothing
+run: `pnpm gpm scan . && pnpm gpm findings`
+exit: M5 tasks done; this repo enforces its own layering
+limits: package and folder rules only; no symbol-level or framework-aware rules
+risks: rule semantics too complex; mitigate by shipping three rule kinds only
+detail: full
+
+- [ ] **M5.1** `gpm.config.json` Zod schema: groups, `forbid`, `allow-only`, `public-api` · P0 · S
+  - depends: M3.1
+  - accept: invalid configs fail with path and message
+  - verify: cmd `pnpm --filter @gpm/model test`
+- [ ] **M5.2** Rule engine and detectors `boundary/forbidden-dependency`, `boundary/deep-import` · P0 · M
+  - depends: M5.1, M3.6
+  - accept: each rule has positive and negative fixtures; valid imports produce zero findings
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+- [ ] **M5.3** Dogfood config for this repo's layering (CI enforcement follows in M6.4) · P1 · S
+  - depends: M5.2
+  - accept: the repo scans with zero boundary findings; introducing a forbidden import on a branch produces one
+  - verify: cmd `pnpm gpm scan .`
+- [ ] **M5.4** UI: rules view, violation overlay on graph and DSM · P1 · M
+  - depends: M5.2, M4.3
+  - accept: violating edges are visually distinct and open the finding
+  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M5.5** Example config run against Finally (read-only), stored under `docs/examples/` · P2 · S
+  - depends: M5.2
+  - accept: findings reviewed manually and every one is either true or explained as a rule gap
+  - verify: file `docs/examples/finally.gpm.config.json`
+
+### M6: Snapshots, baseline and CI gate (MVP)
+size: M
+stage: MVP
+delivers: compare snapshots, classify findings against a baseline, fail CI on new errors
+problem: adopt the tool on an imperfect repo and stop regressions
+observable: introduce a cycle on a branch and `gpm check` exits 1; the baseline run exits 0
+run: `pnpm gpm baseline update && pnpm gpm check`
+exit: MVP acceptance in section 4; README quickstart written
+limits: path-based identities; moves appear as remove+add; no suppression workflow yet (M9)
+risks: noisy first baseline; mitigate with clear lifecycle statuses
+detail: full
+
+- [ ] **M6.1** Snapshot diff: added/removed/unchanged nodes and edges; `gpm diff A B` · P0 · M
+  - depends: M3.4
+  - accept: fixtures with known additions/removals classify correctly
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+- [ ] **M6.2** Finding lifecycle against `gpm.baseline.json`: new, existing, resolved, regressed; `gpm baseline update` · P0 · M
+  - depends: M6.1, M3.6
+  - accept: lifecycle fixtures pass; baseline stores fingerprints only
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+- [ ] **M6.3** `gpm check`: exit 0 clean, 1 new findings at or above the configured severity, 2 analysis incomplete or failed; JSON output · P0 · S
+  - depends: M6.2
+  - accept: exit codes covered by tests including a failing extractor
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M6.4** CI workflow runs `gpm check` on this repo · P1 · S
+  - depends: M6.3, M0.4
+  - accept: workflow file exists and passes on main
+  - verify: file `.github/workflows/ci.yml`
+- [ ] **M6.5** UI: snapshot/baseline picker, compare view with layout seeded from the baseline, diff overlay, lifecycle filter · P1 · M
+  - depends: M6.2, M4.5
+  - accept: unchanged nodes keep positions between compared snapshots
+  - verify: cmd `pnpm test:e2e`
+- [ ] **M6.6** Verify kinds `finding-absent <rule>` and `check` so tasks can depend on analysis results · P2 · S
+  - depends: M6.3, M2.4
+  - accept: a task with `finding-absent cycles/file` verifies only when no such finding exists
+  - verify: cmd `pnpm --filter @gpm/roadmap test`
+- [ ] **M6.7** README quickstart and MVP acceptance run recorded · P1 · S
+  - depends: M6.5
+  - accept: a fresh clone follows the README to the demo scenario
+  - verify: file `README.md`
+
+### M7: Quality metrics and dead code
+size: L
+delivers: size/complexity metrics, treemap, unused exports, barrel analysis, instability metrics
+problem: spot maintainability risks beyond dependency structure
+exit: outline only; break into tasks when M6 is done
+limits: heuristic findings are labelled with assurance and limits
+detail: outline
+
+- [ ] **M7.1** Outline: deterministic metrics first, then dead-code heuristics · P2 · L
+
+### M8: Git history
+size: L
+delivers: hotspots (churn × complexity), change coupling, PR impact reports
+problem: find where risk concentrates over time
+exit: outline only
+detail: outline
+
+- [ ] **M8.1** Outline: git log ingestion, hotspot view, change coupling · P2 · L
+
+### M9: Findings workflow and export
+size: M
+delivers: suppressions, accepted risk with expiry, annotations, SARIF export
+problem: manage findings over time without losing evidence
+exit: outline only
+detail: outline
+
+- [ ] **M9.1** Outline: suppression file design, expiry, SARIF mapping · P2 · M
+
+### M10: Framework extractors
+size: L
+delivers: NestJS module/DI/endpoint inventory, Prisma schema entities, Zod contract drift; the second real extractor triggers the extractor plugin interface
+problem: relate code structure to APIs and data
+exit: outline only
+detail: outline
+
+- [ ] **M10.1** Outline: NestJS endpoints and Prisma schema first; extract the plugin interface only now · P2 · L
+
+### M11: Roadmap evidence links and write-back
+size: M
+delivers: task → file/test links with link-rot checks; decision on validated write-back to `roadmap.md`
+problem: connect declared work to its implementation evidence
+exit: outline only
+detail: outline
+
+- [ ] **M11.1** Outline: `files:`/`tests:` keys, link-rot lint, write-back design · P2 · M
+
+## Open decisions
+
+- [x] **OD1** CI host: GitHub Actions; the owner creates the remote later (repo visibility still open) (blocks M0.4 and M6.4)
+  - blocks: M0.4
+- [ ] **OD2** Agree performance targets after the M3 benchmark (proposed values in section 3)
+  - blocks: M4.5
+- [ ] **OD3** Graph library: Cytoscape.js or Sigma.js, decided by the M3.9 spike
+  - blocks: M4.2
+- [ ] **OD4** Severity policy for type-only cycles (proposed: warning, value-level cycles are errors)
+  - blocks: M3.6
+- [ ] **OD5** Snapshot retention and size policy; whether the baseline stores entity IDs or fingerprints only (proposed: fingerprints only)
+  - blocks: M6.2
+- [ ] **OD6** Licence for the repository
+- [ ] **OD7** Trigger and plan for moving to TypeScript 7 once a stable programmatic API exists
+- [ ] **OD8** Final product name
