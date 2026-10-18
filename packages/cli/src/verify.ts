@@ -1,0 +1,140 @@
+import { dirname, join, relative, resolve } from 'node:path';
+import { parseArgs } from 'node:util';
+import { checkKey, type CheckResult, type RoadmapTask, type VerifySpec } from '@gpm/model';
+import {
+  VERIFICATION_PATH,
+  buildResult,
+  mergeResults,
+  parseRoadmap,
+  readRepoState,
+  readVerification,
+  runCheck,
+  writeVerification,
+} from '@gpm/roadmap';
+import type { Io } from './io.js';
+
+const USAGE = 'Usage: gpm verify <task-id...|--all> [--roadmap file] [--timeout ms]\n';
+
+const LABEL = { passed: 'PASS', failed: 'FAIL', skipped: 'SKIP' } as const;
+
+function describe(spec: VerifySpec): string {
+  const text =
+    spec.kind === 'cmd'
+      ? `cmd ${spec.command}`
+      : spec.kind === 'file'
+        ? `file ${spec.path}`
+        : checkKey(spec).replace(':', ' ');
+  return text.length > 90 ? `${text.slice(0, 87)}...` : text;
+}
+
+/**
+ * Runs the `verify:` checks of the chosen tasks and records the results. This is the only place
+ * checks are executed, and only from the terminal: the server never runs anything.
+ * Exit codes: 0 all passed (or skipped), 1 a check failed, 2 bad usage or unreadable input.
+ */
+export async function verifyCommand(args: string[], io: Io): Promise<number> {
+  let values;
+  let positionals: string[];
+  try {
+    ({ values, positionals } = parseArgs({
+      args,
+      options: {
+        all: { type: 'boolean' },
+        roadmap: { type: 'string' },
+        timeout: { type: 'string' },
+      },
+      allowPositionals: true,
+    }));
+  } catch (error) {
+    io.err(`${error instanceof Error ? error.message : 'Bad arguments'}\n${USAGE}`);
+    return 2;
+  }
+  if (positionals.length === 0 && !values.all) {
+    io.err(`Name at least one task, or use --all.\n${USAGE}`);
+    return 2;
+  }
+  const timeoutMs = values.timeout === undefined ? undefined : Number(values.timeout);
+  if (timeoutMs !== undefined && (!Number.isInteger(timeoutMs) || timeoutMs < 1)) {
+    io.err(`Invalid timeout: ${values.timeout}\n${USAGE}`);
+    return 2;
+  }
+
+  const roadmapFile = resolve(io.cwd(), values.roadmap ?? 'roadmap.md');
+  let text: string;
+  try {
+    text = io.readFile(roadmapFile);
+  } catch {
+    io.err(`Cannot read ${roadmapFile}\n`);
+    return 2;
+  }
+  const root = dirname(roadmapFile);
+  const parsed = parseRoadmap(text);
+  // A check the parser could not read would silently weaken verification, so refuse to run.
+  const broken = parsed.issues.filter((i) => i.severity === 'error');
+  if (broken.length > 0) {
+    for (const i of broken) io.err(`${roadmapFile}:${i.line}: ${i.code}: ${i.message}\n`);
+    io.err('Fix the roadmap first (gpm roadmap lint); nothing was run.\n');
+    return 2;
+  }
+  const allTasks: RoadmapTask[] = parsed.milestones.flatMap((m) => m.tasks);
+
+  const wanted = values.all ? allTasks : positionals.map((id) => allTasks.find((t) => t.id === id));
+  const unknown = positionals.filter((id) => !allTasks.some((t) => t.id === id));
+  if (!values.all && unknown.length > 0) {
+    io.err(`Unknown task${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}\n`);
+    return 2;
+  }
+  const tasks = wanted.filter((t): t is RoadmapTask => t !== undefined);
+
+  const resultsPath = join(root, VERIFICATION_PATH);
+  const existing = readVerification(resultsPath);
+  if (existing.kind === 'invalid') {
+    io.err(`${existing.reason}. Fix or delete it; it was not overwritten.\n`);
+    return 2;
+  }
+
+  const state = await readRepoState(root);
+  const fresh: CheckResult[] = [];
+  const counts = { passed: 0, failed: 0, skipped: 0 };
+
+  for (const task of tasks) {
+    if (task.verify.length === 0) {
+      if (!values.all) io.out(`NONE ${task.id} has no verify checks\n`);
+      continue;
+    }
+    for (const spec of task.verify) {
+      const outcome = await runCheck(spec, {
+        cwd: root,
+        ...(timeoutMs ? { timeoutMs } : {}),
+      });
+      counts[outcome.status] += 1;
+      const detail =
+        outcome.status === 'failed'
+          ? outcome.timedOut
+            ? `timed out, ${outcome.durationMs} ms`
+            : `exit ${outcome.exitCode ?? 'n/a'}, ${outcome.durationMs} ms`
+          : `${outcome.durationMs} ms`;
+      io.out(`${LABEL[outcome.status].padEnd(6)}${task.id}  ${describe(spec)} (${detail})\n`);
+      if (outcome.status !== 'passed' && outcome.outputTail.trim() !== '') {
+        const lines = outcome.outputTail.trimEnd().split('\n').slice(-12);
+        for (const line of lines) io.out(`        ${line}\n`);
+      }
+      fresh.push(buildResult({ taskId: task.id, spec, outcome, state, at: new Date() }));
+    }
+  }
+
+  if (fresh.length > 0) {
+    writeVerification(
+      resultsPath,
+      mergeResults(existing.kind === 'ok' ? existing.file : undefined, fresh),
+    );
+  }
+  io.out(
+    `${counts.passed} passed, ${counts.failed} failed, ${counts.skipped} skipped` +
+      (fresh.length > 0
+        ? ` (results in ${relative(io.cwd(), resultsPath).split('\\').join('/')})`
+        : '') +
+      '\n',
+  );
+  return counts.failed > 0 ? 1 : 0;
+}

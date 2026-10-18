@@ -2,23 +2,18 @@ import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { lintRoadmap, parseRoadmap } from '@gpm/roadmap';
+import type { Io } from './io.js';
 import { startServer } from './server/server.js';
+import { verifyCommand } from './verify.js';
 import { getVersion } from './version.js';
 
-export interface Io {
-  out(text: string): void;
-  err(text: string): void;
-  cwd(): string;
-  readFile(path: string): string;
-  fileExists(path: string): boolean;
-  /** Resolves when the user interrupts the process (used by long-running commands). */
-  waitForExit(): Promise<void>;
-}
+export type { Io } from './io.js';
 
 const USAGE = `Usage: gpm <command>
 
 Commands:
   roadmap lint [file]                         check roadmap.md (default: ./roadmap.md)
+  verify <task-id...|--all> [--roadmap file]   run the tasks' verify checks, record results in .gpm/verification.json
   serve [--roadmap file] [--port n] [--web dir]   local roadmap viewer on 127.0.0.1 (default port 4747)
   --version, --help
 `;
@@ -44,6 +39,8 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
       return rest[0] === 'lint'
         ? roadmapLint(rest.slice(1), io)
         : usageError(io, `Unknown roadmap command: ${rest[0] ?? ''}`);
+    case 'verify':
+      return verifyCommand(rest, io);
     case 'serve':
       return serveCommand(rest, io);
     default:

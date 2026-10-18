@@ -457,7 +457,7 @@ detail: full
   - depends: M2.1
   - accept: schema validated; fingerprint changes when HEAD or the working-tree diff changes
   - verify: cmd `pnpm --filter @gpm/roadmap test`
-- [ ] **M2.3** `gpm verify [taskId...|--all]` CLI; terminal only, never triggered by the server · P1 · S
+- [x] **M2.3** `gpm verify [taskId...|--all]` CLI; terminal only, never triggered by the server · P1 · S
   - depends: M2.2
   - accept: prints one line per check, exits 1 when any requested check fails, 2 for an unknown task ID; the server exposes no execution endpoint
   - verify: cmd `pnpm --filter @gpm/cli test`
