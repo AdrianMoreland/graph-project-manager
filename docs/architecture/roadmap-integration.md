@@ -42,8 +42,8 @@ A checked decision is resolved; its outcome is recorded in an ADR or the decisio
 |---|---|
 | Milestone status | its tasks: not started, in progress, done (all tasks `[x]`) |
 | Current milestone | first milestone (document order) with an unfinished task |
-| Next actionable tasks | not done, not blocked, all `depends` done, in the current or earlier milestone, ordered by priority then document order |
-| Blockers | tasks with `status: blocked`, tasks whose dependency is an unresolved open decision |
+| Next actionable tasks | in the current milestone: not done, not dropped, not blocked, all `depends` done, no open decision holding it (via its `depends` or a decision's `blocks`), ordered by priority then document order (no priority sorts last) |
+| Blockers | tasks with `status: blocked`, tasks held by an unresolved open decision (through `depends:` or the decision's `blocks:`); an explicit `status: blocked` takes precedence |
 | Verification state | verification results (below) |
 
 ## Verification

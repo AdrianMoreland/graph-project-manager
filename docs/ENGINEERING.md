@@ -83,8 +83,11 @@ All its tasks done and verified, its `exit:` condition true, its `run:` commands
 | Zod | ^4.6.7 | contracts |
 | ESLint | ^9.39.5 + typescript-eslint ^8.71.2 | ESLint 10 needs Node 22.13+. typescript-eslint is the first line that supports TS 6, but it pulls `eslint-visitor-keys` 5 (Node 22.13+), so `pnpm-workspace.yaml` overrides it to `^4.2.1` (same API). Remove the override after the Node upgrade |
 | Prettier | ^3.9.10 | single quotes, trailing commas, width 100 |
-| Server (from M1.4) | Hono | small, typed, runs on Node; no framework features needed beyond routing and static files |
-| Router (from M1.5) | TanStack Router | as in Finally; reconsider if three views do not need it |
+| Server | Hono + @hono/node-server | small, typed, runs on Node; routing, SSE and a hand-written static handler are all it is used for |
+| Web | React 19, Vite, @vitejs/plugin-react | |
+| Router | TanStack Router (code-based routes) | as in Finally; selection will live in the URL (M4) |
+| Markdown in the UI | react-markdown + remark-gfm | renders linked docs without raw HTML |
+| DOM tests | jsdom 28.1 + Testing Library | jsdom 29+ needs Node 22.13+; raise with the Node floor |
 | E2E (from M1.9) | Playwright | |
 
 Exact resolved versions are in `pnpm-lock.yaml`.

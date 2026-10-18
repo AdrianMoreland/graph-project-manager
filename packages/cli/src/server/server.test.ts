@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { request, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { roadmapResponse } from '@gpm/model';
+import { docResponse, roadmapResponse } from '@gpm/model';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startServer, type ServerHandle } from './server.js';
 
@@ -14,6 +14,7 @@ detail: full
 - [ ] **M1.1** Good · P1 · S
   - accept: works
   - verify: file roadmap.md
+  - docs: docs/guide.md
 `;
 
 let dir: string;
@@ -26,6 +27,9 @@ beforeAll(async () => {
   mkdirSync(join(dir, 'empty'));
   writeFileSync(join(dir, 'roadmap.md'), ROADMAP);
   writeFileSync(join(dir, 'secret.txt'), 'top secret');
+  mkdirSync(join(dir, 'docs'));
+  writeFileSync(join(dir, 'docs', 'guide.md'), '# Guide\n\nhello');
+  writeFileSync(join(dir, 'docs', 'other.md'), '# Not linked');
   writeFileSync(join(dir, 'web', 'index.html'), '<!doctype html><title>app</title>');
   writeFileSync(join(dir, 'web', 'assets', 'app.js'), 'console.log(1)');
   handle = await startServer({
@@ -92,6 +96,31 @@ describe('API', () => {
   it('answers unknown API paths with a JSON 404', async () => {
     const res = await raw(handle.port, '/api/nope');
     expect(res.status).toBe(404);
+  });
+});
+
+describe('linked documents', () => {
+  it('returns a markdown document the roadmap links', async () => {
+    const res = await raw(handle.port, '/api/doc?path=docs/guide.md');
+    expect(res.status).toBe(200);
+    expect(docResponse.parse(JSON.parse(res.body))).toEqual({
+      path: 'docs/guide.md',
+      content: '# Guide\n\nhello',
+    });
+  });
+
+  it.each([
+    'docs/other.md', // exists but is not linked
+    'secret.txt', // exists but is not linked and not markdown
+    '../secret.txt',
+    '..%2Fsecret.txt',
+    '',
+    'docs/missing.md',
+  ])('refuses %j', async (path) => {
+    const res = await raw(handle.port, `/api/doc?path=${path}`);
+    expect(res.status).toBe(404);
+    expect(res.body).not.toContain('top secret');
+    expect(res.body).not.toContain('Not linked');
   });
 });
 

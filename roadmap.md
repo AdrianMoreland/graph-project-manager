@@ -409,11 +409,11 @@ detail: full
   - depends: M1.2
   - accept: binds 127.0.0.1 only; response validates against the shared Zod schema; saving the file updates an open page without manual refresh
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M1.5** Web shell and roadmap overview: milestone progress, current milestone (first with unfinished tasks), next actionable tasks (open and all dependencies done), blocked tasks, open decisions · P0 · M
+- [x] **M1.5** Web shell and roadmap overview: milestone progress, current milestone (first with unfinished tasks), next actionable tasks (open and all dependencies done), blocked tasks, open decisions · P0 · M
   - depends: M1.4
   - accept: against the fixture roadmap, current milestone and next-task lists match the expected values
   - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M1.6** Task detail: description, acceptance criteria, verify checks (listed, not run), dependencies and dependents, linked docs rendered · P1 · M
+- [x] **M1.6** Task detail: description, acceptance criteria, verify checks (listed, not run), dependencies and dependents, linked docs rendered · P1 · M
   - depends: M1.5
   - accept: selecting a task shows all fields; a linked markdown doc renders in place
   - verify: cmd `pnpm --filter @gpm/web test`

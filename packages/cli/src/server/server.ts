@@ -1,9 +1,9 @@
 import { EventEmitter } from 'node:events';
-import { existsSync, readFileSync, watch } from 'node:fs';
-import { basename, dirname, relative, resolve } from 'node:path';
+import { existsSync, readFileSync, statSync, watch } from 'node:fs';
+import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { serve } from '@hono/node-server';
-import { roadmapResponse } from '@gpm/model';
-import { lintRoadmap, parseRoadmap } from '@gpm/roadmap';
+import { docResponse, roadmapResponse } from '@gpm/model';
+import { deriveOverview, lintRoadmap, parseRoadmap } from '@gpm/roadmap';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { staticResponse } from './static.js';
@@ -27,6 +27,7 @@ export interface ServerHandle {
 const HOST = '127.0.0.1';
 const PING_MS = 25_000;
 const DEBOUNCE_MS = 100;
+const MAX_DOC_BYTES = 1_000_000;
 
 /**
  * Loopback-only, read-only server: JSON API for the roadmap, an SSE stream that announces file
@@ -60,7 +61,36 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
       fileExists: (p) => existsSync(resolve(options.repoRoot, p)),
     });
     const file = relative(options.repoRoot, options.roadmapFile).split('\\').join('/');
-    return c.json(roadmapResponse.parse({ file, roadmap: parsed, lint }));
+    return c.json(
+      roadmapResponse.parse({ file, roadmap: parsed, overview: deriveOverview(parsed), lint }),
+    );
+  });
+
+  // Only markdown files that the roadmap itself links with `docs:` can be read, and only from inside
+  // the repository root: this is not a general file server.
+  app.get('/api/doc', (c) => {
+    const requested = c.req.query('path') ?? '';
+    let text: string;
+    try {
+      text = readFileSync(options.roadmapFile, 'utf8');
+    } catch {
+      return c.json({ error: `Cannot read ${options.roadmapFile}` }, 404);
+    }
+    const parsed = parseRoadmap(text);
+    const linked = new Set([
+      ...parsed.milestones.flatMap((m) => m.tasks.flatMap((t) => t.docs)),
+      ...parsed.decisions.flatMap((d) => d.docs),
+    ]);
+    const root = resolve(options.repoRoot);
+    const full = resolve(root, requested);
+    if (!linked.has(requested) || !requested.endsWith('.md') || !full.startsWith(root + sep)) {
+      return c.json({ error: 'Not a document linked from the roadmap' }, 404);
+    }
+    if (!existsSync(full) || !statSync(full).isFile()) {
+      return c.json({ error: 'Document not found' }, 404);
+    }
+    if (statSync(full).size > MAX_DOC_BYTES) return c.json({ error: 'Document too large' }, 413);
+    return c.json(docResponse.parse({ path: requested, content: readFileSync(full, 'utf8') }));
   });
 
   app.get('/api/events', (c) =>

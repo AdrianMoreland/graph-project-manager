@@ -83,11 +83,49 @@ export type RoadmapDecision = z.infer<typeof decision>;
 export type ParseIssue = z.infer<typeof parseIssue>;
 export type Roadmap = z.infer<typeof roadmap>;
 
-/** Response of GET /api/roadmap: the parsed roadmap plus parse and lint issues. */
+/** Derived, never written: see docs/architecture/roadmap-integration.md. */
+export const milestoneStatus = z.enum(['not-started', 'in-progress', 'done']);
+
+export const milestoneProgress = z.object({
+  id: milestoneId,
+  status: milestoneStatus,
+  /** Ticked (declared) tasks, excluding dropped ones. */
+  done: z.number().int().min(0),
+  /** All tasks, excluding dropped ones. */
+  total: z.number().int().min(0),
+});
+
+export const blocker = z.object({
+  taskId: taskId,
+  reason: z.string().min(1),
+  /** `status`: task marked blocked. `decision`: depends on an unresolved open decision. */
+  source: z.enum(['status', 'decision']),
+});
+
+export const roadmapOverview = z.object({
+  /** First milestone, in document order, with an unfinished task. Absent when everything is done. */
+  currentMilestoneId: milestoneId.optional(),
+  milestones: z.array(milestoneProgress),
+  /** Open tasks of the current milestone whose dependencies are all done, by priority then order. */
+  next: z.array(taskId),
+  blockers: z.array(blocker),
+  openDecisions: z.array(decisionId),
+});
+
+/** Response of GET /api/roadmap: the parsed roadmap, its derived overview and issues. */
 export const roadmapResponse = z.object({
   /** Display path of the roadmap file, relative to the served repository root. */
   file: z.string(),
   roadmap,
+  overview: roadmapOverview,
   lint: z.array(parseIssue),
 });
+
+export type MilestoneProgress = z.infer<typeof milestoneProgress>;
+export type Blocker = z.infer<typeof blocker>;
+export type RoadmapOverview = z.infer<typeof roadmapOverview>;
 export type RoadmapResponse = z.infer<typeof roadmapResponse>;
+
+/** Response of GET /api/doc?path=...: a markdown document the roadmap links with `docs:`. */
+export const docResponse = z.object({ path: z.string().min(1), content: z.string() });
+export type DocResponse = z.infer<typeof docResponse>;
