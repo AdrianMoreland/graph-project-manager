@@ -1,0 +1,7 @@
+packages:
+  - packages/*
+  - apps/*
+onlyBuiltDependencies:
+  - esbuild
+overrides:
+  eslint-visitor-keys: ^4.2.1
