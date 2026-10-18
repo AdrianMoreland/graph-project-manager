@@ -4,6 +4,7 @@ export {
   cycleDiagramSpec,
   relationDiagramSpec,
   flaggedPackageLinks,
+  foundationPackages,
 } from './report.js';
 export type { ReportInput } from './report.js';
 export { excerptKey, makeExcerpt } from './excerpt.js';

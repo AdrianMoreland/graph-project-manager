@@ -1,9 +1,16 @@
 import { analyzeSnapshot, detectCycles } from '@gpm/analysis';
 import { gpmConfig, type Boundaries, type Snapshot } from '@gpm/model';
 import { describe, expect, it } from 'vitest';
+import { layoutDiagram } from './diagram.js';
 import { excerptKey, makeExcerpt, type Excerpt } from './excerpt.js';
 import { rampOpacity } from './matrix.js';
-import { flaggedPackageLinks, renderReport } from './report.js';
+import { analyzePackages } from '@gpm/analysis';
+import {
+  flaggedPackageLinks,
+  foundationPackages,
+  packageDiagramSpec,
+  renderReport,
+} from './report.js';
 import { snap } from './testing.js';
 
 const render = (s: Snapshot, excerpts: Map<string, Excerpt> = new Map()) =>
@@ -277,5 +284,57 @@ describe('boundary rules in the report', () => {
     const s = violating();
     const { findings } = analyzeSnapshot(s, boundaries);
     expect([...flaggedPackageLinks(s, findings)]).toEqual(['pkg:web>pkg:core']);
+  });
+});
+
+describe('foundation package in the package graph', () => {
+  const names = ['app', 'api', 'web', 'lib', 'core'];
+  const withCore = () =>
+    snap({
+      packages: names,
+      deps: [
+        ['app', 'api'],
+        ['app', 'web'],
+        ['api', 'lib'],
+        ['web', 'lib'],
+        ['app', 'core'],
+        ['api', 'core'],
+        ['web', 'core'],
+        ['lib', 'core'],
+      ],
+    });
+
+  it('names the package everything depends on and leaves its links out of the drawing', () => {
+    const html = render(withCore());
+    expect(html).toContain('<strong>core</strong> is the base: 4 packages depend on it');
+    const drawn = [...html.matchAll(/data-from="([^"]+)" data-to="([^"]+)"/g)].map(
+      (m) => `${m[1]}>${m[2]}`,
+    );
+    expect(drawn.some((l) => l.endsWith('>pkg:core'))).toBe(false);
+    expect(drawn).toContain('pkg:app>pkg:api');
+    // The matrix keeps every dependency.
+    expect(html.match(/data-col="core"/g)).toHaveLength(4);
+  });
+
+  it('puts the foundation on the bottom row and keeps it in the picture', () => {
+    const s = withCore();
+    expect(render(s)).toContain('data-node="pkg:core"');
+    const layout = layoutDiagram(packageDiagramSpec(analyzePackages(s)));
+    const y = (id: string) => layout.nodes.find((n) => n.node.id === id)?.rect.y ?? -1;
+    expect(y('pkg:core')).toBeGreaterThan(y('pkg:lib'));
+  });
+
+  it('keeps a link into the foundation when it breaks a rule', () => {
+    const s = withCore();
+    const spec = packageDiagramSpec(analyzePackages(s), new Set(['pkg:web>pkg:core']));
+    const into = spec.links.filter((l) => l.to === 'pkg:core');
+    expect(into.map((l) => l.from)).toEqual(['pkg:web']);
+    expect(into[0]?.flag).toBe(true);
+  });
+
+  it('does not apply to small workspaces', () => {
+    const s = snap({ packages: ['a', 'core'], deps: [['a', 'core']] });
+    expect(foundationPackages(analyzePackages(s))).toEqual([]);
+    expect(render(s)).not.toContain('is the base');
   });
 });

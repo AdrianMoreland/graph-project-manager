@@ -55,11 +55,26 @@ const basename = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const dirname = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '.');
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * Packages everything depends on and that depend on nothing in the workspace (a shared config or
+ * model package). Drawing every link into them buries the structure above, so the diagram shows
+ * them as a base row without those links; the matrix still lists every one.
+ */
+export function foundationPackages(graph: PackageGraph): PackageGraph['nodes'] {
+  const n = graph.nodes.length;
+  if (n < 5) return [];
+  const sources = new Set(graph.links.map((l) => l.from));
+  return graph.nodes.filter((p) => !sources.has(p.id) && p.fanIn >= Math.ceil(0.6 * (n - 1)));
+}
+
 export function packageDiagramSpec(
   graph: PackageGraph,
   flagged: ReadonlySet<string> = new Set(),
 ): DiagramSpec {
   const sources = new Set(graph.links.map((l) => l.from));
+  const foundation = new Set(foundationPackages(graph).map((p) => p.id));
+  const others = graph.nodes.filter((p) => !foundation.has(p.id));
+  const baseRank = foundation.size > 0 ? Math.max(0, ...others.map((p) => p.rank)) + 1 : 0;
   return {
     slug: 'packages',
     title: 'Package dependency graph',
@@ -79,15 +94,18 @@ export function packageDiagramSpec(
           : `${n.name} (${n.dir}), ${plural(n.files, 'file')}, ${n.externals} external dependencies`,
       badge: `${n.fanIn} in`,
       kind: n.id === OTHERS_ID ? 'aggregate' : sources.has(n.id) ? 'internal' : 'leaf',
-      rank: n.rank,
+      rank: foundation.has(n.id) ? baseRank : n.rank,
     })),
-    links: graph.links.map((l) => ({
-      from: l.from,
-      to: l.to,
-      back: l.back,
-      typeOnly: l.typeOnly,
-      flag: flagged.has(`${l.from}>${l.to}`),
-    })),
+    links: graph.links
+      // Links into a foundation package are left out unless they break a rule or close a cycle.
+      .filter((l) => !foundation.has(l.to) || l.back || flagged.has(`${l.from}>${l.to}`))
+      .map((l) => ({
+        from: l.from,
+        to: l.to,
+        back: l.back,
+        typeOnly: l.typeOnly,
+        flag: flagged.has(`${l.from}>${l.to}`),
+      })),
   };
 }
 
@@ -288,6 +306,13 @@ export function renderReport(input: ReportInput): string {
         }</p>`
       : findings.map((f, i) => findingHtml(f, i, input)).join('\n');
 
+  const foundationNote = foundationPackages(graph)
+    .map(
+      (p) =>
+        `<strong>${esc(p.name)}</strong> is the base: ${plural(p.fanIn, 'package')} depend on it, and those links are not drawn so the rest stays readable. The matrix below lists each one.`,
+    )
+    .join(' ');
+
   const collapsedNote = graph.collapsed
     ? `<p class="note">Showing ${NODE_BUDGET} nodes: ${plural(graph.collapsed.count, 'package')} with the fewest connections are merged into <strong>+${graph.collapsed.count} packages</strong> (${esc(graph.collapsed.names.join(', '))}). Their dependencies are kept and point at the merged node.</p>`
     : '';
@@ -317,6 +342,7 @@ ${rulesHtml(input.rules)}
 <h2 id="packages">Package graph</h2>
 <p class="note">Dependents sit above what they depend on. “N in” counts the packages that depend on a package. Third-party dependencies are not drawn.</p>
 ${collapsedNote}
+${foundationNote ? `<p class="note">${foundationNote}</p>` : ''}
 <div class="diagram">${diagram.svg}</div>
 
 <h2 id="matrix">Package matrix</h2>
