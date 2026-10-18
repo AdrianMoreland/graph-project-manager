@@ -4,3 +4,7 @@ export { layerGraph, linkKey } from './layers.js';
 export type { LayerLink, LayerNode, Layering } from './layers.js';
 export { OTHERS_ID, analyzePackages, buildMatrix, collapsePackages } from './packages.js';
 export type { PackageGraph, PackageLink, PackageMatrix, PackageNode } from './packages.js';
+export { DEEP_IMPORT_RULE, FORBIDDEN_RULE, detectBoundaries, groupOf } from './boundaries.js';
+export type { BoundaryResult } from './boundaries.js';
+export { analyzeSnapshot } from './analyze.js';
+export type { Analysis } from './analyze.js';

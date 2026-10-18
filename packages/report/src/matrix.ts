@@ -18,7 +18,11 @@ export function rampOpacity(value: number, max: number): number {
  * packages in layer order, so ordinary dependencies sit above the diagonal; anything below it
  * closes a cycle and is drawn in the accent colour. Every package is named; nothing is dropped.
  */
-export function renderMatrix(matrix: PackageMatrix, slug: string): string {
+export function renderMatrix(
+  matrix: PackageMatrix,
+  slug: string,
+  flagged: ReadonlySet<string> = new Set(),
+): string {
   const n = matrix.order.length;
   const s = esc(slug);
   const width = LEFT + n * (CELL_W + GAP) + 32;
@@ -58,9 +62,10 @@ export function renderMatrix(matrix: PackageMatrix, slug: string): string {
         const fill = cell.back
           ? 'rgba(235,108,54,0.85)'
           : `rgba(45,49,66,${rampOpacity(cell.imports, max).toFixed(2)})`;
+        const flag = flagged.has(`${cell.from}>${cell.to}`);
         const ink = cell.back || rampOpacity(cell.imports, max) >= 0.4 ? COLOR.paper : COLOR.ink;
         out.push(
-          `<rect data-row="${esc(rowName)}" data-col="${esc(colName)}" data-value="${cell.imports}"${cell.back ? ' data-focal="true"' : ''} x="${x}" y="${y}" width="${CELL_W}" height="${CELL_H}" fill="${fill}"${cell.back ? ` stroke="${COLOR.accent}" stroke-width="1.2"` : ''}><title>${esc(rowName)} imports from ${esc(colName)}: ${cell.imports}${cell.typeOnly ? ' (type-only)' : ''}</title></rect>`,
+          `<rect data-row="${esc(rowName)}" data-col="${esc(colName)}" data-value="${cell.imports}"${cell.back ? ' data-focal="true"' : ''}${flag ? ' data-flag="true"' : ''} x="${x}" y="${y}" width="${CELL_W}" height="${CELL_H}" fill="${fill}"${cell.back ? ` stroke="${COLOR.accent}" stroke-width="1.2"` : flag ? ` stroke="${COLOR.accent}" stroke-width="2.4"` : ''}><title>${esc(rowName)} imports from ${esc(colName)}: ${cell.imports}${cell.typeOnly ? ' (type-only)' : ''}${flag ? ' (breaks a rule)' : ''}</title></rect>`,
           `<text x="${x + CELL_W / 2}" y="${y + CELL_H / 2 + 3}" text-anchor="middle" font-size="9" fill="${ink}" font-family="${MONO}">${cell.imports}${cell.typeOnly ? '*' : ''}</text>`,
         );
       } else {
@@ -94,6 +99,12 @@ export function renderMatrix(matrix: PackageMatrix, slug: string): string {
     `<rect x="${x}" y="${ly + 2}" width="16" height="12" fill="rgba(235,108,54,0.85)" stroke="${COLOR.accent}"/>`,
     `<text x="${x + 22}" y="${ly + 12}" font-size="8" fill="${COLOR.muted}" font-family="${MONO}">CLOSES A CYCLE</text>`,
     `<text x="${x + 130}" y="${ly + 12}" font-size="8" fill="${COLOR.muted}" font-family="${MONO}">* TYPE-ONLY</text>`,
+    ...(flagged.size > 0
+      ? [
+          `<rect x="${x + 220}" y="${ly + 2}" width="16" height="12" fill="none" stroke="${COLOR.accent}" stroke-width="2.4"/>`,
+          `<text x="${x + 242}" y="${ly + 12}" font-size="8" fill="${COLOR.muted}" font-family="${MONO}">BREAKS A RULE</text>`,
+        ]
+      : []),
     '</svg>',
   );
   return out.join('');

@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { detectCycles } from '@gpm/analysis';
+import { analyzeSnapshot } from '@gpm/analysis';
 import type { Snapshot } from '@gpm/model';
 import { excerptKey, makeExcerpt, renderReport, type Excerpt } from '@gpm/report';
 import type { Io } from './io.js';
-import { loadLatest, summarise } from './scan.js';
+import { loadLatest, readConfig, summarise } from './scan.js';
 import { getVersion } from './version.js';
 
 export const REPORT_PATH = '.gpm/report/index.html';
@@ -55,10 +55,16 @@ export function reportCommand(args: string[], io: Io): number {
     io.err(`${loaded.error}\n`);
     return 2;
   }
-  const findings = detectCycles(loaded.snapshot);
+  const config = readConfig(root);
+  if (!config.ok) {
+    io.err(`${config.reason}\n`);
+    return 2;
+  }
+  const { findings, violationsPerRule } = analyzeSnapshot(loaded.snapshot, config.boundaries);
   const html = renderReport({
     snapshot: loaded.snapshot,
     findings,
+    ...(config.boundaries ? { rules: { boundaries: config.boundaries, violationsPerRule } } : {}),
     excerpts: collectExcerpts(
       root,
       loaded.snapshot,

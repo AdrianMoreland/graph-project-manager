@@ -5,7 +5,7 @@ import {
   collapsePackages,
   type PackageGraph,
 } from '@gpm/analysis';
-import type { Finding, Limitation, Snapshot } from '@gpm/model';
+import type { Boundaries, Finding, Limitation, Snapshot } from '@gpm/model';
 import { renderDiagram, type DiagramSpec } from './diagram.js';
 import { excerptKey, type Excerpt } from './excerpt.js';
 import { esc } from './html.js';
@@ -17,9 +17,32 @@ export interface ReportInput {
   findings: Finding[];
   /** Source lines around each evidence item, keyed by `excerptKey(file, line)`. */
   excerpts: ReadonlyMap<string, Excerpt>;
+  /** The configured boundary rules and how many violations each has; absent when none are configured. */
+  rules?: { boundaries: Boundaries; violationsPerRule: number[] };
   /** Passed in so the renderer has no hidden clock. */
   generatedAt: string;
   toolVersion: string;
+}
+
+const BOUNDARY_RULES = new Set(['boundary/forbidden-dependency', 'boundary/deep-import']);
+
+/** Package-to-package links (`from>to`) that a boundary finding crosses, to mark them in the diagrams. */
+export function flaggedPackageLinks(snapshot: Snapshot, findings: Finding[]): Set<string> {
+  const packageOf = new Map<string, string>();
+  for (const e of snapshot.entities) {
+    if (e.type === 'file' && e.package) packageOf.set(e.id, e.package);
+    if (e.type === 'package') packageOf.set(e.id, e.id);
+  }
+  const out = new Set<string>();
+  for (const f of findings) {
+    if (!BOUNDARY_RULES.has(f.ruleId)) continue;
+    for (const r of f.relations) {
+      const a = packageOf.get(r.from);
+      const b = packageOf.get(r.to);
+      if (a && b && a !== b) out.add(`${a}>${b}`);
+    }
+  }
+  return out;
 }
 
 const MAX_LIMITATIONS_SHOWN = 25;
@@ -29,7 +52,10 @@ const basename = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const dirname = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '.');
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export function packageDiagramSpec(graph: PackageGraph): DiagramSpec {
+export function packageDiagramSpec(
+  graph: PackageGraph,
+  flagged: ReadonlySet<string> = new Set(),
+): DiagramSpec {
   const sources = new Set(graph.links.map((l) => l.from));
   return {
     slug: 'packages',
@@ -52,7 +78,38 @@ export function packageDiagramSpec(graph: PackageGraph): DiagramSpec {
       kind: n.id === OTHERS_ID ? 'aggregate' : sources.has(n.id) ? 'internal' : 'leaf',
       rank: n.rank,
     })),
-    links: graph.links.map((l) => ({ from: l.from, to: l.to, back: l.back, typeOnly: l.typeOnly })),
+    links: graph.links.map((l) => ({
+      from: l.from,
+      to: l.to,
+      back: l.back,
+      typeOnly: l.typeOnly,
+      flag: flagged.has(`${l.from}>${l.to}`),
+    })),
+  };
+}
+
+/** A broken rule as a two-box diagram: the importing side, the imported side and the link between them. */
+export function relationDiagramSpec(finding: Finding, index: number): DiagramSpec | null {
+  const r = finding.relations[0];
+  if (!r || r.from === r.to) return null;
+  const node = (id: string, rank: number) => {
+    const bare = id.replace(/^(file|pkg):/, '');
+    const isFile = id.startsWith('file:');
+    return {
+      id,
+      label: isFile ? basename(bare) : bare,
+      sub: isFile ? dirname(bare) : 'package',
+      title: bare,
+      kind: 'internal' as const,
+      rank,
+    };
+  };
+  return {
+    slug: `rule-${index + 1}`,
+    title: finding.title,
+    desc: 'One import that a configured rule forbids: the importing side above, the imported side below.',
+    nodes: [node(r.from, 0), node(r.to, 1)],
+    links: [{ from: r.from, to: r.to, back: false, typeOnly: r.typeOnly, flag: true }],
   };
 }
 
@@ -100,10 +157,11 @@ function excerptHtml(e: Excerpt | undefined): string {
 }
 
 function findingHtml(f: Finding, index: number, input: ReportInput): string {
-  const spec = cycleDiagramSpec(f, index);
+  const isCycle = f.ruleId.startsWith('cycles/');
+  const spec = isCycle ? cycleDiagramSpec(f, index) : relationDiagramSpec(f, index);
   const drawing = spec ? renderDiagram(spec).svg : '';
   const shown = spec ? spec.nodes.length : 0;
-  const more = f.affected.length - shown;
+  const more = isCycle ? f.affected.length - shown : 0;
   const evidence = f.evidence
     .map((ev) => {
       const where = `${ev.file}:${ev.startLine}`;
@@ -113,7 +171,7 @@ function findingHtml(f: Finding, index: number, input: ReportInput): string {
   return `<article class="finding" id="${esc(f.id)}">
 <header><span class="tag ${f.severity}">${esc(f.severity.toUpperCase())}</span><span class="rule-id">${esc(f.ruleId)}</span><h3>${esc(f.title)}</h3></header>
 <p>${esc(f.explanation)}</p>
-${drawing ? `<div class="diagram">${drawing}</div>` : '<p class="note">This cycle is too large to draw; the path above lists it.</p>'}
+${drawing ? `<div class="diagram">${drawing}</div>` : isCycle ? '<p class="note">This cycle is too large to draw; the path above lists it.</p>' : ''}
 ${more > 0 ? `<p class="note">The shortest cycle is shown. ${plural(more, 'more member')} of the same strongly connected group: ${esc(f.affected.map((a) => a.replace(/^(file|pkg):/, '')).join(', '))}.</p>` : ''}
 <h4>Evidence</h4>
 <ol class="evidence">${evidence}</ol>
@@ -143,6 +201,33 @@ function limitationsHtml(limitations: Limitation[]): string {
 <details><summary>${limitations.length > MAX_LIMITATIONS_SHOWN ? `First ${MAX_LIMITATIONS_SHOWN} of ${limitations.length}` : `All ${limitations.length}`}</summary><table><thead><tr><th>Where</th><th>Why</th></tr></thead><tbody>${rows}</tbody></table>${rest > 0 ? `<p class="note">${rest} more are in the snapshot file.</p>` : ''}</details>`;
 }
 
+function rulesHtml(rules: ReportInput['rules']): string {
+  if (!rules || rules.boundaries.rules.length === 0) {
+    return `<p class="note">No boundary rules are configured. Add <code>boundaries</code> to <code>gpm.config.json</code> to state which parts of the code may depend on which: named groups of folders, then <code>forbid</code>, <code>allow-only</code> and <code>public-api</code> rules.</p>`;
+  }
+  const { boundaries, violationsPerRule } = rules;
+  const rows = boundaries.rules
+    .map((r, i) => {
+      const n = violationsPerRule[i] ?? 0;
+      const what =
+        r.kind === 'public-api'
+          ? 'Packages are imported through their entry files only'
+          : r.kind === 'forbid'
+            ? `<code>${esc(r.from)}</code> may not import from ${r.to.map((g) => `<code>${esc(g)}</code>`).join(', ')}`
+            : `<code>${esc(r.from)}</code> may import only from itself${r.to.length > 0 ? ` and ${r.to.map((g) => `<code>${esc(g)}</code>`).join(', ')}` : ''}`;
+      return `<tr><td>${i}</td><td>${esc(r.kind)}</td><td>${what}${r.reason ? `<br><span class="note">${esc(r.reason)}</span>` : ''}</td><td>${n === 0 ? 'none' : `<strong>${n}</strong>`}</td></tr>`;
+    })
+    .join('');
+  const groups = Object.entries(boundaries.groups)
+    .map(
+      ([name, prefixes]) =>
+        `<tr><td><code>${esc(name)}</code></td><td>${prefixes.map((p) => `<code>${esc(p)}</code>`).join(', ')}</td></tr>`,
+    )
+    .join('');
+  return `<table><thead><tr><th>#</th><th>Kind</th><th>Rule</th><th>Violations</th></tr></thead><tbody>${rows}</tbody></table>
+<details><summary>Groups</summary><table><thead><tr><th>Group</th><th>Folders</th></tr></thead><tbody>${groups}</tbody></table><p class="note">A file belongs to the group with the longest matching folder prefix; files in no group are not checked.</p></details>`;
+}
+
 /** One self-contained HTML document: inline CSS and SVG, readable without scripts or a server. */
 export function renderReport(input: ReportInput): string {
   const { snapshot: s, findings } = input;
@@ -153,8 +238,9 @@ export function renderReport(input: ReportInput): string {
   const warnings = findings.filter((f) => f.severity === 'warning').length;
 
   const graph = collapsePackages(analyzePackages(s), NODE_BUDGET);
-  const diagram = renderDiagram(packageDiagramSpec(graph));
-  const matrix = renderMatrix(buildMatrix(graph), 'matrix');
+  const flagged = flaggedPackageLinks(s, findings);
+  const diagram = renderDiagram(packageDiagramSpec(graph, flagged));
+  const matrix = renderMatrix(buildMatrix(graph), 'matrix', flagged);
   const c = s.coverage;
 
   const head = `<!doctype html>
@@ -169,7 +255,7 @@ export function renderReport(input: ReportInput): string {
 
   const findingsBody =
     findings.length === 0
-      ? `<p class="callout">No import cycles found among ${plural(files.length, 'file')} in ${plural(packages.length, 'package')}.${
+      ? `<p class="callout">No import cycles${input.rules ? ' and no broken rules' : ''} found among ${plural(files.length, 'file')} in ${plural(packages.length, 'package')}.${
           c.importsUnresolved > 0
             ? ` ${plural(c.importsUnresolved, 'import')} could not be resolved, and a cycle through one of them cannot be seen; see Coverage.`
             : ''
@@ -186,7 +272,7 @@ export function renderReport(input: ReportInput): string {
 <p class="eyebrow">Architecture report</p>
 <h1>${esc(s.repository.name)}</h1>
 <p class="meta">revision ${esc(s.revision.commit.slice(0, 7))}${s.revision.dirty ? ' + uncommitted changes' : ''} · scanned ${esc(s.createdAt)} · TypeScript ${esc(s.tool.typescript)}</p>
-<nav class="jump" aria-label="Sections"><a href="#findings">Findings</a><a href="#packages">Package graph</a><a href="#matrix">Matrix</a><a href="#coverage">Coverage</a></nav>
+<nav class="jump" aria-label="Sections"><a href="#findings">Findings</a><a href="#rules">Rules</a><a href="#packages">Package graph</a><a href="#matrix">Matrix</a><a href="#coverage">Coverage</a></nav>
 <div class="cards">
 <div class="card"><div class="n">${errors + warnings === 0 ? '0' : `${errors} / ${warnings}`}</div><div class="l">${errors + warnings === 0 ? 'Findings' : 'Errors / warnings'}</div></div>
 <div class="card"><div class="n">${packages.length}</div><div class="l">Packages · ${files.length} source files</div></div>
@@ -195,6 +281,9 @@ export function renderReport(input: ReportInput): string {
 
 <h2 id="findings">Findings</h2>
 ${findingsBody}
+
+<h2 id="rules">Rules</h2>
+${rulesHtml(input.rules)}
 
 <h2 id="packages">Package graph</h2>
 <p class="note">Dependents sit above what they depend on. “N in” counts the packages that depend on a package. Third-party dependencies are not drawn.</p>

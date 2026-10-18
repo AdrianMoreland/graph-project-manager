@@ -68,3 +68,26 @@ SOLID smells, god modules, feature envy and dead code cannot be proven from stat
 ## Reconciling duplicates
 
 Two detectors may report the same underlying fact (for example an imported tool and a native rule). They stay separate findings and are grouped in the UI by affected entities; they are only merged when a mapping between rule ids is explicitly configured.
+
+## Configuring boundary rules
+
+Rules live in `gpm.config.json` under `boundaries`. Groups name folders; the longest matching folder prefix decides which group a file (or package directory) belongs to, and files in no group are not checked. Three rule kinds, each with an optional `reason` (shown in the report) and `severity` (`error` by default):
+
+```json
+{
+  "boundaries": {
+    "groups": { "model": ["packages/model"], "web": ["apps/web"], "cli": ["packages/cli"] },
+    "rules": [
+      { "kind": "allow-only", "from": "model", "to": [], "reason": "Base layer." },
+      { "kind": "forbid", "from": "web", "to": ["cli"] },
+      { "kind": "public-api" }
+    ]
+  }
+}
+```
+
+- `forbid`: files in `from` may not import anything in the groups `to`.
+- `allow-only`: files in `from` may import only their own group and the groups listed in `to`.
+- `public-api`: a file in one package may import another package's files only through that package's entry file (`src/index.*` or `index.*`, or `entries` per package name). Packages without an entry file are skipped.
+
+A rule that names an undefined group stops the scan with the rule's position. One finding is produced per violating pair of files (or file and package), with every import that causes it as evidence; its fingerprint ignores line numbers. Both rule IDs are `boundary/forbidden-dependency` (forbid and allow-only) and `boundary/deep-import` (public-api).

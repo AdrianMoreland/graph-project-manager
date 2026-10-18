@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import type { Edge, Evidence, Finding, Snapshot } from '@gpm/model';
+import { fingerprint } from './fingerprint.js';
 import { cyclicComponents, shortestCycleThrough } from './scc.js';
 
 export const DETECTOR = { name: 'cycles', version: '0.1.0' } as const;
@@ -41,13 +41,6 @@ function valueOnly(graph: Graph): Graph {
     successors.set(from, [...(successors.get(from) ?? []), to]);
   }
   return { nodes: graph.nodes, successors, edges };
-}
-
-function fingerprint(ruleId: string, members: readonly string[]): string {
-  return createHash('sha256')
-    .update(`${ruleId}\0${[...members].sort().join('\0')}`)
-    .digest('hex')
-    .slice(0, 16);
 }
 
 const label = (id: string) => id.replace(/^(file|pkg):/, '');

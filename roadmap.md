@@ -571,19 +571,19 @@ limits: package and folder rules only; no symbol-level or framework-aware rules
 risks: rule semantics too complex; mitigate by shipping three rule kinds only
 detail: full
 
-- [ ] **M5.1** `gpm.config.json` Zod schema: groups, `forbid`, `allow-only`, `public-api` · P0 · S
+- [x] **M5.1** `gpm.config.json` Zod schema: groups, `forbid`, `allow-only`, `public-api` · P0 · S
   - depends: M3.1
   - accept: invalid configs fail with path and message
   - verify: cmd `pnpm --filter @gpm/model test`
-- [ ] **M5.2** Rule engine and detectors `boundary/forbidden-dependency`, `boundary/deep-import` · P0 · M
+- [x] **M5.2** Rule engine and detectors `boundary/forbidden-dependency`, `boundary/deep-import` · P0 · M
   - depends: M5.1, M3.6
   - accept: each rule has positive and negative fixtures; valid imports produce zero findings
   - verify: cmd `pnpm --filter @gpm/analysis test`
-- [ ] **M5.3** Dogfood config for this repo's layering (CI enforcement follows in M6.4) · P1 · S
+- [x] **M5.3** Dogfood config for this repo's layering (CI enforcement follows in M6.4) · P1 · S
   - depends: M5.2
   - accept: the repo scans with zero boundary findings; introducing a forbidden import on a branch produces one
   - verify: cmd `pnpm gpm scan .`
-- [ ] **M5.4** Report: rules section; violating edges are marked in the package diagram and matrix · P1 · M
+- [x] **M5.4** Report: rules section; violating edges are marked in the package diagram and matrix · P1 · M
   - depends: M5.2, M3.9
   - accept: a violating edge is visually distinct and listed with its rule and evidence
   - verify: cmd `pnpm --filter @gpm/report test`

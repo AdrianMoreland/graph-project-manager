@@ -1,3 +1,57 @@
 {
-  "exclude": ["packages/extractor-ts/fixtures"]
+  "exclude": ["packages/extractor-ts/fixtures"],
+  "boundaries": {
+    "groups": {
+      "model": ["packages/model"],
+      "roadmap": ["packages/roadmap"],
+      "extractor": ["packages/extractor-ts"],
+      "analysis": ["packages/analysis"],
+      "report": ["packages/report"],
+      "cli": ["packages/cli"],
+      "web": ["apps/web"],
+      "e2e": ["e2e"]
+    },
+    "rules": [
+      {
+        "kind": "allow-only",
+        "from": "model",
+        "to": [],
+        "reason": "The model is the base layer: schemas only, nothing from the rest of the workspace."
+      },
+      {
+        "kind": "allow-only",
+        "from": "roadmap",
+        "to": ["model"],
+        "reason": "Roadmap code must work without any analysis code."
+      },
+      {
+        "kind": "allow-only",
+        "from": "extractor",
+        "to": ["model"],
+        "reason": "The extractor produces the model and knows nothing about detectors or reports."
+      },
+      {
+        "kind": "allow-only",
+        "from": "analysis",
+        "to": ["model"],
+        "reason": "Detectors read the model; they do not depend on extraction or presentation."
+      },
+      {
+        "kind": "allow-only",
+        "from": "report",
+        "to": ["model", "analysis"],
+        "reason": "The report renders findings and layouts; it never reads or scans a repository itself."
+      },
+      {
+        "kind": "forbid",
+        "from": "web",
+        "to": ["cli", "roadmap", "extractor", "analysis", "report"],
+        "reason": "The web app reaches data over HTTP and shares only the model."
+      },
+      {
+        "kind": "public-api",
+        "reason": "Packages are used through their index file so internals can change."
+      }
+    ]
+  }
 }

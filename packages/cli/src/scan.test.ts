@@ -217,3 +217,40 @@ describe('gpm hook', () => {
     30_000,
   );
 });
+
+describe('boundary rules', () => {
+  const rules = (extra: object) =>
+    JSON.stringify({
+      boundaries: {
+        groups: { a: ['packages/a'], b: ['packages/b'] },
+        rules: [{ kind: 'forbid', from: 'a', to: ['b'], reason: 'A must not use B.' }],
+        ...extra,
+      },
+    });
+
+  it('reports a broken rule in scan, findings and the report', async () => {
+    copyFixture();
+    writeFileSync(join(dir, 'gpm.config.json'), rules({}));
+    const scanned = await run(['scan']);
+    expect(scanned.out).toContain('3 errors, 0 warnings'); // two cycles and one forbidden import
+    const found = await run(['findings']);
+    expect(found.out).toContain('boundary/forbidden-dependency');
+    expect(found.out).toContain('packages/a/src/index.ts:1');
+    await run(['report']);
+    const html = readFileSync(join(dir, '.gpm', 'report', 'index.html'), 'utf8');
+    expect(html).toContain('A must not use B.');
+    expect(html).toContain('BREAKS A RULE');
+  });
+
+  it('refuses a rule that names a group which does not exist', async () => {
+    copyFixture();
+    writeFileSync(
+      join(dir, 'gpm.config.json'),
+      rules({ rules: [{ kind: 'forbid', from: 'a', to: ['ghost'] }] }),
+    );
+    const { code, err } = await run(['scan']);
+    expect(code).toBe(2);
+    expect(err).toContain('names the group "ghost"');
+    expect(existsSync(join(dir, '.gpm'))).toBe(false);
+  });
+});

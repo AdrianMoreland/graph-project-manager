@@ -72,5 +72,13 @@ export type {
 } from './graph.js';
 export { finding } from './finding.js';
 export type { Finding } from './finding.js';
-export { gpmConfig } from './config.js';
-export type { GpmConfig } from './config.js';
+export {
+  allowOnlyRule,
+  boundaries,
+  boundaryRule,
+  forbidRule,
+  gpmConfig,
+  publicApiRule,
+  validateBoundaries,
+} from './config.js';
+export type { Boundaries, BoundaryRule, GpmConfig } from './config.js';

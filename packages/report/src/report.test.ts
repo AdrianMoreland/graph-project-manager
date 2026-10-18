@@ -1,9 +1,9 @@
-import { detectCycles } from '@gpm/analysis';
-import type { Snapshot } from '@gpm/model';
+import { analyzeSnapshot, detectCycles } from '@gpm/analysis';
+import { gpmConfig, type Boundaries, type Snapshot } from '@gpm/model';
 import { describe, expect, it } from 'vitest';
 import { excerptKey, makeExcerpt, type Excerpt } from './excerpt.js';
 import { rampOpacity } from './matrix.js';
-import { renderReport } from './report.js';
+import { flaggedPackageLinks, renderReport } from './report.js';
 import { snap } from './testing.js';
 
 const render = (s: Snapshot, excerpts: Map<string, Excerpt> = new Map()) =>
@@ -212,5 +212,70 @@ describe('makeExcerpt', () => {
   it('reports a missing file and a changed file', () => {
     expect(makeExcerpt('a.ts', undefined, 1, false).status).toBe('missing');
     expect(makeExcerpt('a.ts', 'x', 1, true).status).toBe('changed');
+  });
+});
+
+describe('boundary rules in the report', () => {
+  const boundaries = gpmConfig.parse({
+    boundaries: {
+      groups: { web: ['packages/web'], core: ['packages/core'] },
+      rules: [{ kind: 'forbid', from: 'web', to: ['core'], reason: 'Web talks HTTP.' }],
+    },
+  }).boundaries as Boundaries;
+
+  const violating = () =>
+    snap({
+      files: [
+        ['packages/web/src/page.ts', 'web'],
+        ['packages/core/src/index.ts', 'core'],
+      ],
+      imports: [['packages/web/src/page.ts', 'packages/core/src/index.ts', { line: 5 }]],
+      deps: [['web', 'core']],
+    });
+
+  const renderWith = (s: Snapshot) => {
+    const { findings, violationsPerRule } = analyzeSnapshot(s, boundaries);
+    return renderReport({
+      snapshot: s,
+      findings,
+      rules: { boundaries, violationsPerRule },
+      excerpts: new Map(),
+      generatedAt: '2026-10-18T12:00:00.000Z',
+      toolVersion: '0.0.0',
+    });
+  };
+
+  it('tells a project without rules how to add them', () => {
+    expect(render(acyclic())).toContain('No boundary rules are configured');
+  });
+
+  it('lists the rules with their reason and violation counts, and the groups', () => {
+    const html = renderWith(violating());
+    expect(html).toContain('id="rules"');
+    expect(html).toContain('Web talks HTTP.');
+    expect(html).toContain('<td><strong>1</strong></td>');
+    expect(html).toContain('<code>packages/web</code>');
+  });
+
+  it('shows a clean run as no violations', () => {
+    const s = snap({ files: [['packages/web/src/page.ts', 'web']], packages: ['web', 'core'] });
+    const html = renderWith(s);
+    expect(html).toContain('<td>none</td>');
+    expect(html).toContain('No import cycles and no broken rules found');
+  });
+
+  it('draws the broken import and marks the link in the package diagram and matrix', () => {
+    const html = renderWith(violating());
+    expect(html).toContain('boundary/forbidden-dependency');
+    expect(html).toContain('aria-labelledby="rule-1-title rule-1-desc"');
+    expect(html).toContain('BREAKS A RULE');
+    expect(html).toContain('data-flag="true"');
+    expect(html).toContain('packages/web/src/page.ts:5');
+  });
+
+  it('flaggedPackageLinks maps file-level findings to package links', () => {
+    const s = violating();
+    const { findings } = analyzeSnapshot(s, boundaries);
+    expect([...flaggedPackageLinks(s, findings)]).toEqual(['pkg:web>pkg:core']);
   });
 });

@@ -1,4 +1,10 @@
-export { renderReport, packageDiagramSpec, cycleDiagramSpec } from './report.js';
+export {
+  renderReport,
+  packageDiagramSpec,
+  cycleDiagramSpec,
+  relationDiagramSpec,
+  flaggedPackageLinks,
+} from './report.js';
 export type { ReportInput } from './report.js';
 export { excerptKey, makeExcerpt } from './excerpt.js';
 export type { Excerpt, ExcerptLine } from './excerpt.js';

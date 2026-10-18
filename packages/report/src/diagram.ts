@@ -34,6 +34,8 @@ export interface DiagramLink {
   /** Closes a cycle: drawn upward in the accent colour, dashed, around the outside. */
   back: boolean;
   typeOnly: boolean;
+  /** Breaks a configured rule: drawn as a solid accent line. */
+  flag?: boolean;
 }
 
 export interface DiagramSpec {
@@ -401,6 +403,7 @@ export interface LegendOptions {
   fanIn: boolean;
   cycle: boolean;
   typeOnly: boolean;
+  flag: boolean;
 }
 
 const text = (
@@ -433,12 +436,12 @@ export function drawDiagram(spec: DiagramSpec, layout: Layout, legend: LegendOpt
   // crossing read as one line passing over the other.
   for (const p of layout.paths) {
     const d = roundedPath(p.points);
-    const accent = p.link.back;
+    const accent = p.link.back || Boolean(p.link.flag);
     parts.push(
       `<g data-from="${esc(p.link.from)}" data-to="${esc(p.link.to)}">`,
       `<path d="${d}" fill="none" stroke="${COLOR.paper}" stroke-width="5" stroke-linejoin="round"/>`,
       `<path d="${d}" fill="none" stroke="${accent ? COLOR.accent : COLOR.muted}" stroke-width="${accent ? 1.5 : 1.2}"${
-        accent ? ' stroke-dasharray="5,4"' : p.link.typeOnly ? ' stroke-dasharray="2,3"' : ''
+        p.link.back ? ' stroke-dasharray="5,4"' : p.link.typeOnly ? ' stroke-dasharray="2,3"' : ''
       } stroke-linejoin="round" marker-end="url(#${s}-${accent ? 'arrow-accent' : 'arrow'})"/>`,
       '</g>',
     );
@@ -533,6 +536,13 @@ export function drawDiagram(spec: DiagramSpec, layout: Layout, legend: LegendOpt
       130,
     );
   }
+  if (legend.flag) {
+    item(
+      `<line x1="{x}" y1="${ly + 9}" x2="${lx + 28}" y2="${ly + 9}" stroke="${COLOR.accent}" stroke-width="1.5" marker-end="url(#${s}-arrow-accent)"/>`,
+      'BREAKS A RULE',
+      160,
+    );
+  }
   if (legend.cycle) {
     item(
       `<line x1="{x}" y1="${ly + 9}" x2="${lx + 28}" y2="${ly + 9}" stroke="${COLOR.accent}" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#${s}-arrow-accent)"/>`,
@@ -561,6 +571,7 @@ export function renderDiagram(
     fanIn: legend.fanIn ?? spec.nodes.some((n) => n.badge),
     cycle: legend.cycle ?? spec.links.some((l) => l.back),
     typeOnly: legend.typeOnly ?? spec.links.some((l) => l.typeOnly),
+    flag: legend.flag ?? spec.links.some((l) => l.flag),
   };
   // A narrow diagram still needs room for its legend strip.
   const legendWidth =
@@ -568,6 +579,7 @@ export function renderDiagram(
     150 +
     (options.typeOnly ? 130 : 0) +
     (options.cycle ? 170 : 0) +
+    (options.flag ? 160 : 0) +
     (options.fanIn ? 170 : 0) +
     24;
   layout.width = Math.max(layout.width, legendWidth);

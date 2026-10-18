@@ -1,9 +1,15 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { detectCycles } from '@gpm/analysis';
+import { analyzeSnapshot, type Analysis } from '@gpm/analysis';
 import { createSnapshot, extract, readSnapshot, writeSnapshot } from '@gpm/extractor-ts';
-import { gpmConfig, type Finding, type Snapshot } from '@gpm/model';
+import {
+  gpmConfig,
+  validateBoundaries,
+  type Boundaries,
+  type Finding,
+  type Snapshot,
+} from '@gpm/model';
 import { readRevision } from './git.js';
 import type { Io } from './io.js';
 import { getVersion } from './version.js';
@@ -11,7 +17,8 @@ import { getVersion } from './version.js';
 export const SNAPSHOT_DIR = '.gpm/snapshots';
 export const LATEST = `${SNAPSHOT_DIR}/latest.json`;
 
-type ConfigRead = { ok: true; exclude: string[] } | { ok: false; reason: string };
+type ConfigRead =
+  { ok: true; exclude: string[]; boundaries?: Boundaries } | { ok: false; reason: string };
 
 /** Reads `gpm.config.json` if there is one. A broken config is an error, never silently ignored. */
 export function readConfig(root: string): ConfigRead {
@@ -31,7 +38,20 @@ export function readConfig(root: string): ConfigRead {
       reason: `${path}: ${issue?.path.join('.') || 'config'} ${issue?.message ?? 'is invalid'}`,
     };
   }
-  return { ok: true, exclude: parsed.data.exclude };
+  const problems = parsed.data.boundaries ? validateBoundaries(parsed.data.boundaries) : [];
+  if (problems.length > 0) return { ok: false, reason: `${path}: ${problems.join('; ')}` };
+  return {
+    ok: true,
+    exclude: parsed.data.exclude,
+    ...(parsed.data.boundaries ? { boundaries: parsed.data.boundaries } : {}),
+  };
+}
+
+/** Findings of every detector, with the repository's own configuration applied. */
+export function analyzeRepository(root: string, snapshot: Snapshot): Analysis | { error: string } {
+  const config = readConfig(root);
+  if (!config.ok) return { error: config.reason };
+  return analyzeSnapshot(snapshot, config.boundaries);
 }
 
 /** Loads the latest snapshot of a repository, or explains why it cannot. */
@@ -90,7 +110,12 @@ export async function scanCommand(args: string[], io: Io): Promise<number> {
   writeSnapshot(join(root, LATEST), snapshot);
   writeSnapshot(join(root, named), snapshot);
 
-  const findings = detectCycles(snapshot);
+  const analysis = analyzeRepository(root, snapshot);
+  if ('error' in analysis) {
+    io.err(`${analysis.error}\n`);
+    return 2;
+  }
+  const findings = analysis.findings;
   const c = snapshot.coverage;
   const rel = (p: string) => relative(io.cwd(), join(root, p)).split('\\').join('/') || p;
   io.out(
@@ -116,7 +141,12 @@ export function findingsCommand(args: string[], io: Io): number {
     io.err(`${loaded.error}\n`);
     return 2;
   }
-  const findings = detectCycles(loaded.snapshot);
+  const analysis = analyzeRepository(root, loaded.snapshot);
+  if ('error' in analysis) {
+    io.err(`${analysis.error}\n`);
+    return 2;
+  }
+  const findings = analysis.findings;
   for (const f of findings) {
     io.out(`${f.severity.toUpperCase().padEnd(8)}${f.ruleId}  ${f.title}\n`);
     for (const ev of f.evidence) io.out(`        ${ev.file}:${ev.startLine}  ${ev.text ?? ''}\n`);
