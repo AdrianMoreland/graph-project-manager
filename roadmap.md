@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-10-18 · re-planned the same day: static report first (ADR 0005), roadmap tooling kept minimal · M0 done (declared; verified by running the commands by hand, `gpm verify` arrives in M2); the CI workflow has not run yet because no remote exists
+**Last consolidated:** 2026-10-18 end of day · MVP scope reached apart from M3.5 (oracle test) · done and verified by running them: M0 to M3 (except M3.5), M5, M6, most of M1 and M2 · open: M1.9 (the CI job is written but has never run, no remote yet), M3.5, M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M7 to M11 outlines
 
 ## How to read this
 
@@ -708,13 +708,13 @@ detail: outline
 
 - [x] **OD1** CI host: GitHub Actions; the owner creates the remote later (repo visibility still open) (blocks M0.4 and M6.4)
   - blocks: M0.4
-- [ ] **OD2** Agree performance targets after the M3 benchmark (proposed values in section 3)
+- [ ] **OD2** Agree performance targets (proposed values in section 3). Measured 2026-10-18: scanning Finally (351 files, 10 packages) takes about 4 to 5 s cold; this repo (113 files) under 1 s
   - blocks: M13.5
 - [ ] **OD3** Graph library: Cytoscape.js or Sigma.js, decided by the M3.9 spike
   - blocks: M13.2
-- [ ] **OD4** Severity policy for type-only cycles (proposed: warning, value-level cycles are errors)
+- [x] **OD4** Type-only cycles are warnings, value-level cycles are errors (implemented in the cycle detector, M3.6)
   - blocks: M3.6
-- [ ] **OD5** Snapshot retention and size policy; whether the baseline stores entity IDs or fingerprints only (proposed: fingerprints only)
+- [x] **OD5** The baseline stores finding fingerprints and package dependencies only, no entity IDs and no timestamps; snapshots are untracked, one per commit plus `latest.json` (M6.2)
   - blocks: M6.2
 - [ ] **OD6** Licence for the repository
 - [ ] **OD7** Trigger and plan for moving to TypeScript 7 once a stable programmatic API exists
