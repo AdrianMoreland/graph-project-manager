@@ -401,11 +401,11 @@ detail: full
   - accept: golden fixtures parse to expected JSON; unknown keys, bad IDs and malformed tasks yield issues with line numbers, not exceptions
   - verify: cmd `pnpm --filter @gpm/roadmap test`
   - docs: docs/architecture/roadmap-integration.md
-- [ ] **M1.3** `gpm roadmap lint` rules: duplicate IDs, unknown or cyclic `depends`, missing `accept` on full-detail tasks, bad `verify` syntax, dangling `docs` links, done-without-verify warning · P0 · S
+- [x] **M1.3** `gpm roadmap lint` rules: duplicate IDs, unknown or cyclic `depends`, missing `accept` on full-detail tasks, bad `verify` syntax, dangling `docs` links, done-without-verify warning · P0 · S
   - depends: M1.2
   - accept: each rule has a failing and a passing fixture; the real `roadmap.md` lints clean
   - verify: cmd `pnpm gpm roadmap lint roadmap.md`
-- [ ] **M1.4** `gpm serve`: loopback-only server, `GET /api/roadmap` (parsed on request), SSE reload when the file changes, serves the built SPA · P0 · M
+- [x] **M1.4** `gpm serve`: loopback-only server, `GET /api/roadmap` (parsed on request), SSE reload when the file changes, serves the built SPA · P0 · M
   - depends: M1.2
   - accept: binds 127.0.0.1 only; response validates against the shared Zod schema; saving the file updates an open page without manual refresh
   - verify: cmd `pnpm --filter @gpm/cli test`

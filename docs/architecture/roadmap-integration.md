@@ -50,7 +50,7 @@ A checked decision is resolved; its outcome is recorded in an ADR or the decisio
 
 `verify:` kinds:
 - `cmd` + backticked command: passes when the exit code is 0 (timeout default 120 s).
-- `file` + path: passes when the path exists (and is non-empty for files).
+- `file` + path (backticks around the path are optional): passes when the path exists.
 - `finding-absent <ruleId>` and `check` (M6): pass when analysis shows no finding for the rule / `gpm check` exits 0.
 
 `gpm verify [ids|--all]` runs the checks and writes `.gpm/verification.json`: per check `{ taskId, check, passed, exitCode, durationMs, outputTail, head, treeFingerprint, at }`.

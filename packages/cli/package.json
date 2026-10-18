@@ -6,7 +6,9 @@
   "bin": {
     "gpm": "./dist/index.js"
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
@@ -16,5 +18,11 @@
   "devDependencies": {
     "tsup": "^8.5.1",
     "vitest": "^5.0.5"
+  },
+  "dependencies": {
+    "@gpm/model": "workspace:*",
+    "@gpm/roadmap": "workspace:*",
+    "@hono/node-server": "^2.1.5",
+    "hono": "^4.13.13"
   }
 }

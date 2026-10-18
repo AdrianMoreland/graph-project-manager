@@ -10,6 +10,7 @@ export {
   priority,
   roadmap,
   roadmapRef,
+  roadmapResponse,
   task,
   taskId,
   taskSize,
@@ -21,6 +22,7 @@ export type {
   Roadmap,
   RoadmapDecision,
   RoadmapMilestone,
+  RoadmapResponse,
   RoadmapTask,
   VerifySpec,
 } from './roadmap.js';

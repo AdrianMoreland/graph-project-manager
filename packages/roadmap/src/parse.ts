@@ -238,7 +238,7 @@ function parseVerify(value: string): VerifySpec | undefined {
   let m = /^cmd `(.+)`$/.exec(value);
   if (m?.[1]) return { kind: 'cmd', command: m[1] };
   m = /^file (\S.*)$/.exec(value);
-  if (m?.[1]) return { kind: 'file', path: m[1].trim() };
+  if (m?.[1]) return { kind: 'file', path: m[1].trim().replace(/^`(.+)`$/, '$1') };
   m = /^finding-absent (\S+)$/.exec(value);
   if (m?.[1]) return { kind: 'finding-absent', ruleId: m[1] };
   if (value === 'check') return { kind: 'check' };

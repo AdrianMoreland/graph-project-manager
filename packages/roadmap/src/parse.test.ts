@@ -54,6 +54,16 @@ describe('parseRoadmap behaviour', () => {
     expect(new Set(all)).toEqual(new Set(['cmd', 'file', 'finding-absent', 'check']));
   });
 
+  it('accepts backticks around a file path', () => {
+    const r = parseRoadmap(
+      ['## Milestones', '### M1: x', '- [ ] **M1.1** t', '  - verify: file `a/b.md`', ''].join(
+        '\n',
+      ),
+    );
+    expect(r.issues).toEqual([]);
+    expect(r.milestones[0]?.tasks[0]?.verify).toEqual([{ kind: 'file', path: 'a/b.md' }]);
+  });
+
   it('records source line numbers', () => {
     expect(basic.milestones[0]?.line).toBe(8);
     expect(basic.milestones[0]?.tasks[0]?.line).toBe(15);

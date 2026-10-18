@@ -82,3 +82,12 @@ export type RoadmapMilestone = z.infer<typeof milestone>;
 export type RoadmapDecision = z.infer<typeof decision>;
 export type ParseIssue = z.infer<typeof parseIssue>;
 export type Roadmap = z.infer<typeof roadmap>;
+
+/** Response of GET /api/roadmap: the parsed roadmap plus parse and lint issues. */
+export const roadmapResponse = z.object({
+  /** Display path of the roadmap file, relative to the served repository root. */
+  file: z.string(),
+  roadmap,
+  lint: z.array(parseIssue),
+});
+export type RoadmapResponse = z.infer<typeof roadmapResponse>;

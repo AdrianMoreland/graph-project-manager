@@ -1,23 +1,131 @@
+import { dirname, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { lintRoadmap, parseRoadmap } from '@gpm/roadmap';
+import { startServer } from './server/server.js';
 import { getVersion } from './version.js';
 
 export interface Io {
   out(text: string): void;
   err(text: string): void;
+  cwd(): string;
+  readFile(path: string): string;
+  fileExists(path: string): boolean;
+  /** Resolves when the user interrupts the process (used by long-running commands). */
+  waitForExit(): Promise<void>;
 }
 
-const USAGE = 'Usage: gpm [--version | --help]\n';
+const USAGE = `Usage: gpm <command>
+
+Commands:
+  roadmap lint [file]                         check roadmap.md (default: ./roadmap.md)
+  serve [--roadmap file] [--port n] [--web dir]   local roadmap viewer on 127.0.0.1 (default port 4747)
+  --version, --help
+`;
+
+const DEFAULT_PORT = 4747;
+/** apps/web/dist relative to this file (packages/cli/src or packages/cli/dist). */
+const DEFAULT_WEB_DIR = fileURLToPath(new URL('../../../apps/web/dist', import.meta.url));
 
 /** Runs the CLI and returns the process exit code. */
-export function main(argv: readonly string[], io: Io): number {
-  const [command] = argv;
-  if (command === '--version' || command === '-v') {
-    io.out(`${getVersion()}\n`);
-    return 0;
+export async function main(argv: readonly string[], io: Io): Promise<number> {
+  const [command, ...rest] = argv;
+  switch (command) {
+    case '--version':
+    case '-v':
+      io.out(`${getVersion()}\n`);
+      return 0;
+    case undefined:
+    case '--help':
+    case '-h':
+      io.out(USAGE);
+      return 0;
+    case 'roadmap':
+      return rest[0] === 'lint'
+        ? roadmapLint(rest.slice(1), io)
+        : usageError(io, `Unknown roadmap command: ${rest[0] ?? ''}`);
+    case 'serve':
+      return serveCommand(rest, io);
+    default:
+      return usageError(io, `Unknown command: ${command}`);
   }
-  if (command === undefined || command === '--help' || command === '-h') {
-    io.out(USAGE);
-    return 0;
-  }
-  io.err(`Unknown command: ${command}\n${USAGE}`);
+}
+
+function usageError(io: Io, message: string): number {
+  io.err(`${message}\n${USAGE}`);
   return 2;
+}
+
+function display(io: Io, path: string): string {
+  return relative(io.cwd(), path).split('\\').join('/') || path;
+}
+
+/** Exit codes: 0 clean (warnings allowed), 1 errors found, 2 file unreadable or bad usage. */
+function roadmapLint(args: string[], io: Io): number {
+  if (args.length > 1) return usageError(io, 'Usage: gpm roadmap lint [file]');
+  const file = resolve(io.cwd(), args[0] ?? 'roadmap.md');
+  let text: string;
+  try {
+    text = io.readFile(file);
+  } catch {
+    io.err(`Cannot read ${file}\n`);
+    return 2;
+  }
+  const root = dirname(file);
+  const issues = lintRoadmap(parseRoadmap(text), {
+    fileExists: (p) => io.fileExists(resolve(root, p)),
+  });
+  for (const i of issues) {
+    io.out(`${display(io, file)}:${i.line}: ${i.severity} ${i.code}: ${i.message}\n`);
+  }
+  const errors = issues.filter((i) => i.severity === 'error').length;
+  const warnings = issues.length - errors;
+  io.out(
+    `${errors} error${errors === 1 ? '' : 's'}, ${warnings} warning${warnings === 1 ? '' : 's'}\n`,
+  );
+  return errors > 0 ? 1 : 0;
+}
+
+async function serveCommand(args: string[], io: Io): Promise<number> {
+  let values;
+  try {
+    ({ values } = parseArgs({
+      args,
+      options: {
+        roadmap: { type: 'string' },
+        port: { type: 'string' },
+        web: { type: 'string' },
+      },
+      allowPositionals: false,
+    }));
+  } catch (error) {
+    return usageError(io, error instanceof Error ? error.message : 'Bad arguments');
+  }
+
+  const port = values.port === undefined ? DEFAULT_PORT : Number(values.port);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    return usageError(io, `Invalid port: ${values.port}`);
+  }
+  const roadmapFile = resolve(io.cwd(), values.roadmap ?? 'roadmap.md');
+  if (!io.fileExists(roadmapFile)) {
+    io.err(`Cannot find ${roadmapFile}\n`);
+    return 2;
+  }
+
+  let handle;
+  try {
+    handle = await startServer({
+      roadmapFile,
+      repoRoot: dirname(roadmapFile),
+      webDir: values.web ? resolve(io.cwd(), values.web) : DEFAULT_WEB_DIR,
+      port,
+    });
+  } catch (error) {
+    io.err(`Cannot start server: ${error instanceof Error ? error.message : String(error)}\n`);
+    return 1;
+  }
+  io.out(`gpm serve: ${handle.url}  (roadmap: ${display(io, roadmapFile)}, Ctrl+C to stop)\n`);
+  await io.waitForExit();
+  await handle.close();
+  return 0;
 }
