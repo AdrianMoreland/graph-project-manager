@@ -37,3 +37,5 @@ export type {
   RoadmapTask,
   VerifySpec,
 } from './roadmap.js';
+export { checkKey, checkResult, checkStatus, verificationFile } from './verification.js';
+export type { CheckResult, CheckStatus, VerificationFile } from './verification.js';

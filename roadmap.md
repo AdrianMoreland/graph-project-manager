@@ -442,11 +442,11 @@ limits: only `cmd` and `file` check kinds; `finding-absent` and `check` arrive i
 risks: freshness rules too strict or too loose; mitigate with fixtures for each state and the ADR 0003 definition
 detail: full
 
-- [ ] **M2.1** Check runner for `cmd` (exit code 0, timeout, truncated output) and `file` (exists) · P0 · M
+- [x] **M2.1** Check runner for `cmd` (exit code 0, timeout, truncated output) and `file` (exists) · P0 · M
   - depends: M1.2
   - accept: pass, fail, timeout and missing-file fixtures behave as specified; output is truncated safely
   - verify: cmd `pnpm --filter @gpm/roadmap test`
-- [ ] **M2.2** Results file `.gpm/verification.json`: per check result, exit code, duration, HEAD commit, working-tree fingerprint · P0 · S
+- [x] **M2.2** Results file `.gpm/verification.json`: per check result, exit code, duration, HEAD commit, working-tree fingerprint · P0 · S
   - depends: M2.1
   - accept: schema validated; fingerprint changes when HEAD or the working-tree diff changes
   - verify: cmd `pnpm --filter @gpm/roadmap test`

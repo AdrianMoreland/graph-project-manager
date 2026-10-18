@@ -53,7 +53,7 @@ A checked decision is resolved; its outcome is recorded in an ADR or the decisio
 - `file` + path (backticks around the path are optional): passes when the path exists.
 - `finding-absent <ruleId>` and `check` (M6): pass when analysis shows no finding for the rule / `gpm check` exits 0.
 
-`gpm verify [ids|--all]` runs the checks and writes `.gpm/verification.json`: per check `{ taskId, check, passed, exitCode, durationMs, outputTail, head, treeFingerprint, at }`.
+`gpm verify [ids|--all]` runs the checks and writes `.gpm/verification.json` (`{ schemaVersion: 1, results }`, latest result per task and check, sorted). Each result: `{ taskId, check, status, exitCode, timedOut, durationMs, outputTail, head, treeFingerprint, at }` with `status` one of `passed`, `failed` or `skipped`. `skipped` means the check kind cannot run yet (`finding-absent`, `check` before M6) and never counts as passed. `outputTail` keeps the last 4,000 characters; a `cmd` check that exceeds its timeout (default 120 s) is killed together with its child processes and recorded as failed with `timedOut: true`.
 
 **Task state shown in the UI**
 
@@ -65,7 +65,7 @@ A checked decision is resolved; its outcome is recorded in an ADR or the decisio
 | Stale | all checks passed earlier, but `head` or `treeFingerprint` has since changed |
 | Verify-ready | checks pass but the box is not ticked: a suggestion, never an automatic change |
 
-`treeFingerprint` = hash of the HEAD sha, `git diff HEAD` and the list of untracked files. The exact rule is settled in M2.4 with one fixture per state. A merged commit or a ticked box never counts as verification.
+`treeFingerprint` = SHA-256 over the HEAD sha, `git diff HEAD --binary`, and the path and content hash of every untracked, non-ignored file. The `.gpm/` directory is excluded so writing results never changes it. Outside a git repository `head` is `unknown`. The exact rule is settled in M2.4 with one fixture per state. A merged commit or a ticked box never counts as verification.
 
 **Security.** Only `gpm verify`, run from a terminal, executes commands. `gpm serve` has no endpoint that executes anything. Treat `roadmap.md` like the scripts section of a package.json.
 

@@ -1,0 +1,49 @@
+import { z } from 'zod';
+import { taskId, verifySpec, type VerifySpec } from './roadmap.js';
+
+/** Stable identity of a check inside one task, used to replace its previous result. */
+export function checkKey(spec: VerifySpec): string {
+  switch (spec.kind) {
+    case 'cmd':
+      return `cmd:${spec.command}`;
+    case 'file':
+      return `file:${spec.path}`;
+    case 'finding-absent':
+      return `finding-absent:${spec.ruleId}`;
+    case 'check':
+      return 'check';
+  }
+}
+
+export const checkStatus = z.enum(['passed', 'failed', 'skipped']);
+
+/**
+ * One run of one check. `head` and `treeFingerprint` say which state of the repository it ran
+ * against (docs/architecture/roadmap-integration.md); they decide later whether it is still fresh.
+ */
+export const checkResult = z.object({
+  taskId,
+  check: verifySpec,
+  /** `skipped`: the check kind cannot run yet (needs analysis); never counts as passed. */
+  status: checkStatus,
+  /** Null when the process did not exit normally (timeout, spawn failure) or for non-command checks. */
+  exitCode: z.number().int().nullable(),
+  timedOut: z.boolean(),
+  durationMs: z.number().int().min(0),
+  /** Last part of combined stdout and stderr, or the reason for a skip or failure. */
+  outputTail: z.string(),
+  head: z.string().min(1),
+  treeFingerprint: z.string().min(1),
+  /** ISO 8601 UTC time the check finished. */
+  at: z.string().min(1),
+});
+
+/** `.gpm/verification.json`: the latest result for each (task, check). Local, never committed. */
+export const verificationFile = z.object({
+  schemaVersion: z.literal(1),
+  results: z.array(checkResult),
+});
+
+export type CheckStatus = z.infer<typeof checkStatus>;
+export type CheckResult = z.infer<typeof checkResult>;
+export type VerificationFile = z.infer<typeof verificationFile>;
