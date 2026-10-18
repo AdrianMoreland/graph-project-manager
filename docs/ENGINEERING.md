@@ -29,7 +29,8 @@ pnpm gpm check                             # CI gate (from M6)
 7. Offline by default: no network calls, no telemetry, no third-party keys. Server binds 127.0.0.1 and has no endpoint that executes commands.
 8. Do not read `.env*`; respect `.gitignore` when scanning.
 9. No premature abstraction: add an interface when the second real implementation exists. No plugin system, database or backend service before a milestone requires it.
-10. Read-only references: other repositories used as test corpora are never modified.
+10. The report is a pure function of snapshot and findings: no clock inside renderers (the timestamp is passed in), sorted output, escaped text everywhere, no network, no JavaScript needed to read it. Diagrams follow the editorial diagram conventions: ranked layers, orthogonal connectors with a gap between label and line, at most two accent elements, a node budget with collapsing instead of hairballs.
+11. Read-only references: other repositories used as test corpora are never modified.
 
 ## Testing
 

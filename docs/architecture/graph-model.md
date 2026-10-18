@@ -25,7 +25,7 @@ Evidence = {
 }
 ```
 
-Source text is read from the revision on demand; snapshots keep ranges and at most a short excerpt. If the file has changed since the scan, the viewer shows a staleness warning.
+Snapshots keep ranges and at most a short excerpt. The static report embeds a few lines of source per evidence item, read at scan time, so it stays correct for the revision it describes ([ADR 0005](../adr/0005-static-report-first.md)); an interactive viewer would read the revision on demand and warn when the file has changed.
 
 ## Entities
 

@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-10-18 · M0 done (declared; verified by running the commands by hand, `gpm verify` arrives in M2); the CI workflow has not run yet because no remote exists
+**Last consolidated:** 2026-10-18 · re-planned the same day: static report first (ADR 0005), roadmap tooling kept minimal · M0 done (declared; verified by running the commands by hand, `gpm verify` arrives in M2); the CI workflow has not run yet because no remote exists
 
 ## How to read this
 
@@ -67,6 +67,7 @@ Single source of truth for what to build and in what order. The product's own ro
 | CD11 | Capacity | 10 to 20 h/week |
 | CD12 | Name | "Graph Project Manager", CLI `gpm`; the name is easy to change |
 | CD13 | Repo | Local git repo, no remote yet; no tool attribution in tracked files |
+| CD14 | Report first (2026-10-18) | First analysis deliverable is a static HTML report generated after each commit, not an interactive app; roadmap tooling stays minimal; graph visuals follow the editorial diagram conventions ([ADR 0005](docs/adr/0005-static-report-first.md)) |
 
 ### Assumptions (not yet validated)
 - AS1. Finally and Goldilocks scan in tens of seconds, not minutes. Checked in M3.
@@ -108,7 +109,7 @@ Windows 10 (primary), macOS/Linux expected to work; Node active LTS; git ≥ 2.x
 - No telemetry, no network calls in the default path, no third-party keys.
 - `gpm serve` never executes commands; only `gpm verify` runs `verify:` commands, and only when invoked from the terminal ([roadmap-integration](docs/architecture/roadmap-integration.md)).
 - Secrets and `.env` files are never read by the extractor; scanned paths respect `.gitignore`.
-- Snapshots contain file paths and line ranges, not source text; source is read on demand from git/working tree.
+- Snapshots contain file paths and line ranges, not source text. The static report embeds a few lines of source per evidence item and is written to the untracked `.gpm/report/`; treat it as containing source ([ADR 0005](docs/adr/0005-static-report-first.md)).
 
 ### Explicit exclusions
 Everything under "Later" and "Rejected" in section 5.
@@ -120,18 +121,19 @@ Everything under "Later" and "Rejected" in section 5.
 | Stage | Reached at | Meaning | Acceptance (distinct) |
 |---|---|---|---|
 | First executable version | **M1 exit** | App runs against real data: this repo's `roadmap.md` | `gpm serve` renders the real roadmap; `gpm roadmap lint` passes on it |
-| First usable deliverable | **M3 exit** | End-to-end valuable workflow on real repos | Scan → graph → cycle finding → source evidence, plus the roadmap, on this repo and Finally |
-| Self-hosting milestone | **M3 exit** (roadmap + verification from M2, own-code analysis from M3) | Own roadmap and own code analysed by the product | `gpm scan .` of this repo shown in the UI; progress states come from `gpm verify` |
-| MVP | **M6 exit** | Reliable enough for daily use and CI | CI gate, baseline, diff, boundary rules, ego/blast radius, DSM all working |
-| Subsequent releases | M7+ | Quality, history, workflow, frameworks | Per milestone |
+| First usable deliverable | **M3 exit** | End-to-end valuable workflow on real repos | Scan → cycle finding → static report with source evidence and a package dependency diagram, regenerated after each commit, on this repo (and Finally, read-only) |
+| Self-hosting milestone | **M3 exit** (roadmap viewer from M1, `gpm verify` from M2, own-code report from M3) | Own roadmap and own code analysed by the product | `gpm report` of this repo; the roadmap viewer shows the roadmap |
+| MVP | **M6 exit** | Reliable enough for daily use and CI | Report with boundary rules and baseline comparison, CI gate (`gpm check`) |
+| Subsequent releases | M7+ | Quality, history, workflow, frameworks; interactive explorer (M13) | Per milestone |
 
 Estimated calendar at 10 to 20 h/week (±40%): M1 exit ≈ week 3, M3 exit ≈ week 9, M6 exit ≈ week 14.
 
 **Demonstration scenario (M3 exit)**
-1. `pnpm gpm serve`, open the printed local URL; Roadmap shows M3 tasks with Declared and Verified badges, the current milestone, next actionable tasks and a blocker.
-2. `pnpm gpm scan fixtures/cycles-basic`; Findings lists one `cycles/file` finding; open it; the evidence panel shows the import lines of each edge in the cycle; the graph highlights the cycle.
-3. `pnpm gpm scan <path to Finally>` (read-only); the package graph renders; coverage panel shows scanned/skipped/unresolved counts.
-4. `pnpm gpm scan .` shows this tool's own package graph.
+1. `pnpm gpm scan fixtures/cycles-basic && pnpm gpm report`; open `.gpm/report/index.html` from disk. The findings section lists one `cycles/file` finding; its evidence shows each import line with `file:line`; the cycle diagram shows the loop with one accent edge.
+2. `pnpm gpm scan <path to Finally>` (read-only) then `pnpm gpm report`; the package diagram is ranked with fan-in badges; the coverage section shows scanned, skipped and unresolved counts.
+3. `pnpm gpm scan . && pnpm gpm report` shows this tool's own package diagram.
+4. `pnpm gpm hook install`, make a commit; the report is regenerated without further action.
+5. `pnpm gpm serve` still shows the roadmap with the current milestone, next tasks and a blocker.
 
 ---
 
@@ -154,12 +156,12 @@ Status is not repeated here: it is derived from the milestone tasks and shown in
 ### A. Overview and navigation
 | ID | Feature | Class | Milestone | Data source | Validation |
 |---|---|---|---|---|---|
-| A1 | Findings explorer (filter severity/rule/lifecycle) | MVP | M3, M6 | findings | e2e |
-| A2 | Entity registry + search | MVP | M4 | snapshot | unit + e2e |
-| A3 | Cross-view selection, breadcrumbs, URL-held context | MVP | M4 | snapshot | e2e navigation |
-| A4 | Source evidence viewer | MVP | M3 | git/working tree | evidence-range tests |
+| A1 | Findings section in the report (grouped by rule and severity; lifecycle from M6) | MVP | M3, M6 | findings | report tests |
+| A2 | Entity registry + search | V1 | M13 | snapshot | unit + e2e |
+| A3 | Cross-view selection, breadcrumbs, URL-held context | V1 | M13 | snapshot | e2e navigation |
+| A4 | Source evidence embedded in the report | MVP | M3 | source at scan time | evidence-range tests |
 | A5 | Coverage/limitations + freshness indicators | MVP | M3 | extractor report | fixtures with unresolved imports |
-| A6 | Snapshot/baseline picker | MVP | M6 | snapshots | e2e |
+| A6 | Baseline comparison section in the report | MVP | M6 | snapshots | report tests |
 | A7 | Metric overlays | V1 | M7 | metrics | n/a |
 | A8 | Saved custom views | Deferred | n/a | n/a | revisit after daily use |
 
@@ -169,8 +171,8 @@ Status is not repeated here: it is derived from the milestone tasks and shown in
 | B1 | Workspace package graph | MVP | M3 | package.json (declared) + imports (inferred) | fixtures + oracle |
 | B2 | File-level import graph | MVP | M3 | source (inferred, deterministic) | oracle vs dependency-cruiser |
 | B3 | Circular dependency explorer | MVP | M3 | derived | golden cycles |
-| B4 | Ego graph + blast radius | MVP | M4 | derived | closure tests |
-| B5 | Dependency Structure Matrix (packages/folders) | MVP | M4 | derived | ordering/partition tests |
+| B4 | Ego graph + blast radius | V1 | M13 | derived | closure tests |
+| B5 | Dependency Structure Matrix (packages), static in the report | MVP | M3 | derived | ordering/partition tests |
 | B6 | Boundary/layer rules, public-API and deep-import checks | MVP | M5 | config (declared) + imports | pos/neg fixtures |
 | B7 | Barrel/re-export analysis | V1 | M7 | source | fixtures |
 | B8 | Instability/abstraction/coupling metrics | V1 | M7 | derived | justified per metric |
@@ -260,7 +262,8 @@ Versions: use the current stable release at M0, pin in the lockfile, record in M
 | Roadmap parser | custom line-based parser | the format is simple and strict; gives line numbers for lint | format outgrows lines |
 | Server | small Node HTTP server (Hono is the default candidate, confirm in M0) | read-only JSON API + SSE + static SPA | |
 | Web | React + Vite; router decided in M1 (TanStack Router as in Finally by default) | | |
-| Graph views | Cytoscape.js for node-link; custom SVG for DSM | analysis-oriented; Sigma.js (WebGL) is the fallback if the M3.9 spike fails | spike result |
+| Report diagrams | Own SVG generator in `@gpm/report` following the editorial diagram conventions (ranked layers, orthogonal connectors, one accent, node budget) | static, no JavaScript, deterministic output; the conventions give the visual rules and a geometry check | package counts outgrow the node budget |
+| Interactive graph (M13) | Cytoscape.js (used for the task graph today); Sigma.js is the fallback | decided by a spike on a large snapshot (OD3) | M13 starts |
 | Storage | JSON snapshots in `.gpm/` + tracked `gpm.baseline.json` | no DB until a query pattern needs one ([ADR 0001](docs/adr/0001-local-first-file-snapshots.md)) | multi-snapshot queries too slow |
 | Test oracle | dependency-cruiser (devDependency, tests only) | independent cross-check of import edges | |
 | Cycles | own Tarjan SCC | tiny, deterministic, testable | |
@@ -284,16 +287,20 @@ flowchart LR
   CFG --> DET
   SNAP --> DET[Detectors: cycles, boundaries]
   DET --> FIND[Findings]
+  SNAP --> REP[gpm report: static HTML]
+  FIND --> REP
   SNAP --> API
   FIND --> API[gpm serve: read-only API]
   RP --> API
   VER[gpm verify] --> RES[(verification.json)]
   RES --> API
-  API --> UI[Web UI: roadmap, graph, DSM, findings, evidence]
+  API --> UI[Web UI: roadmap viewer]
+  REP --> OUT[(.gpm/report/index.html)]
+  HOOK[post-commit hook] --> EX
   FIND --> CI[gpm check: exit codes]
 ```
 
-Dependency direction inside the repo (also the first boundary-rule config we dogfood in M5): `model` ← `roadmap`, `analysis`, `extractor-ts` ← `cli` (and `server`); `web` depends on `model` only and talks to the server over HTTP.
+Dependency direction inside the repo (also the first boundary-rule config we dogfood in M5): `model` ← `roadmap`, `analysis`, `extractor-ts` ← `report` ← `cli` (and `server`); `web` depends on `model` only and talks to the server over HTTP.
 
 ---
 
@@ -431,15 +438,15 @@ detail: full
   - verify: cmd `pnpm test:e2e`
   - status: in-progress
 
-### M2: Verification
-size: M
-delivers: `gpm verify` runs each task's `verify:` checks; the UI separates Declared from Verified, Stale and Failed
-problem: a ticked box is not proof; know what is actually working
-observable: untick a deliberately broken check and the task shows Failed; fix and re-run and it shows Verified; commit and it shows Stale
+### M2: Verification (minimal)
+size: S
+delivers: `gpm verify` runs each task's `verify:` checks and records the results; the richer states and UI badges are deferred (M12)
+problem: a ticked box is not proof; know at least from the terminal what actually passes
+observable: `pnpm gpm verify --all` prints a PASS/FAIL line per check and writes `.gpm/verification.json`
 run: `pnpm gpm verify M0.1` and `pnpm gpm verify --all`
-exit: M2 tasks done; M0 and M1 tasks show Verified where checks exist
-limits: only `cmd` and `file` check kinds; `finding-absent` and `check` arrive in M6
-risks: freshness rules too strict or too loose; mitigate with fixtures for each state and the ADR 0003 definition
+exit: M2.1 to M2.3 done
+limits: no Declared/Verified/Stale states and no UI yet (M12); only `cmd` and `file` checks run
+risks: none worth designing for now; revisit when verification results are shown in the report
 detail: full
 
 - [x] **M2.1** Check runner for `cmd` (exit code 0, timeout, truncated output) and `file` (exists) · P0 · M
@@ -450,34 +457,33 @@ detail: full
   - depends: M2.1
   - accept: schema validated; fingerprint changes when HEAD or the working-tree diff changes
   - verify: cmd `pnpm --filter @gpm/roadmap test`
-- [ ] **M2.3** `gpm verify [taskId...|--all]` CLI; terminal only, never triggered by the server · P0 · S
+- [ ] **M2.3** `gpm verify [taskId...|--all]` CLI; terminal only, never triggered by the server · P1 · S
   - depends: M2.2
-  - accept: exit code is non-zero when any requested check fails; the server exposes no execution endpoint
+  - accept: prints one line per check, exits 1 when any requested check fails, 2 for an unknown task ID; the server exposes no execution endpoint
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M2.4** Derived task state: declared-only, verified, failed, stale, and "checks pass but not ticked" suggestion · P0 · M
+- [ ] **M2.4** Derived task state: declared-only, verified, failed, stale (moved to M12.1) · P2 · M
   - depends: M2.2
   - accept: one fixture per state; precise freshness rule documented in the ADR
-  - verify: cmd `pnpm --filter @gpm/roadmap test`
-  - docs: docs/adr/0003-roadmap-single-source-and-verification.md
-- [ ] **M2.5** UI: state badges, filter by state, per-check results with timestamp and commit · P1 · S
+  - status: dropped
+- [ ] **M2.5** UI: state badges, filter by state, per-check results (moved to M12.2) · P2 · S
   - depends: M2.4, M1.6
   - accept: all states render distinctly without relying on colour alone
-  - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M2.6** Add real `verify:` checks to all completed M0 and M1 tasks and run them · P1 · S
+  - status: dropped
+- [ ] **M2.6** Add real `verify:` checks to all completed tasks and run them (moved to M12.3) · P2 · S
   - depends: M2.3
-  - accept: `gpm verify --all` passes on a clean tree; the viewer shows those tasks as Verified
-  - verify: cmd `pnpm gpm verify --all`
+  - accept: `gpm verify --all` passes on a clean tree
+  - status: dropped
 
-### M3: Scan, cycles and source evidence
+### M3: Scan, cycles and static report
 size: L
 stage: first usable deliverable, self-hosting milestone
-delivers: scan a TS monorepo into a snapshot, see its package and file graph, find circular dependencies and open the exact import lines as evidence; scan this repo
-problem: understand how a repo is wired and where its cycles are
+delivers: scan a TS monorepo into a snapshot and generate one self-contained HTML report (findings with source evidence, package dependency diagram, package matrix, coverage), automatically after each commit
+problem: understand how a repo is wired and where its cycles are, without running an app
 observable: the demonstration scenario in section 4
-run: `pnpm gpm scan <path>` and `pnpm gpm serve`
-exit: M3 tasks done; oracle diff on Finally is fully explained; self-scan works; spike result recorded
-limits: static imports only; no rename tracking; no boundary rules; no baseline
-risks: resolution gaps (paths, project references); mitigate with oracle tests and limitation entries. Size may require splitting into M3a (M3.1 to M3.6) and M3b (M3.7 to M3.11)
+run: `pnpm gpm scan <path>` then `pnpm gpm report`, and open `.gpm/report/index.html`
+exit: M3 tasks done; the report opens from disk with no server; self-scan works; the post-commit hook regenerates the report
+limits: static imports only; no rename tracking; no boundary rules or baseline yet; the report is read-only and not interactive beyond collapsible sections
+risks: resolution gaps (paths, project references); mitigate with oracle tests and limitation entries. Size may require splitting into M3a (M3.1 to M3.6) and M3b (M3.7 to M3.12)
 detail: full
 
 - [ ] **M3.1** Model: Repository, Snapshot, Package, Directory, File, ExternalPackage; `contains`, `imports`, `depends_on`; provenance, assurance, evidence; stable ID rules; schema version · P0 · M
@@ -498,71 +504,61 @@ detail: full
   - depends: M3.3
   - accept: two scans of the same revision have equal content hash apart from timestamps
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M3.5** Oracle test against dependency-cruiser on fixtures; documented read-only comparison on Finally with every difference explained · P0 · M
+- [ ] **M3.5** Oracle test against dependency-cruiser on fixtures; a read-only comparison on Finally is recorded, not blocking · P1 · M
   - depends: M3.4
-  - accept: no unexplained edge differences on fixtures; Finally differences listed in `docs/notes/oracle-finally.md`
+  - accept: no unexplained edge differences on fixtures; Finally differences listed in `docs/notes/oracle-finally.md` when run
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
 - [ ] **M3.6** Cycle detector (Tarjan SCC) at file and package level, type-only-cycle distinction, finding contract v1, fingerprints, detector declaration · P0 · M
   - depends: M3.4
   - accept: fixtures: simple cycle, nested SCC, type-only cycle, barrel cycle, and a DAG with zero findings
   - verify: cmd `pnpm --filter @gpm/analysis test`
   - docs: docs/architecture/findings-model.md
-- [ ] **M3.7** Server: snapshot, findings, entity APIs validated by shared schemas; web: findings explorer (list, filter, detail); `gpm findings` CLI lists the same findings · P0 · M
-  - depends: M3.6, M1.5
-  - accept: opening a finding shows its affected entities and evidence list
-  - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M3.8** Source evidence viewer: lines read from the scanned revision (git) or the working tree with a mismatch warning · P0 · M
+- [ ] **M3.7** `gpm report`: one self-contained HTML file (inline CSS and SVG, readable without JavaScript or a server) from the latest snapshot, using a fixed editorial colour and type palette; sections: overview, findings, package diagram, package matrix, coverage · P0 · M
+  - depends: M3.6
+  - accept: the file opens from disk and shows every section for a fixture and for this repo; the same snapshot always yields the same file apart from the timestamp
+  - verify: cmd `pnpm --filter @gpm/report test`
+  - docs: docs/adr/0005-static-report-first.md
+- [ ] **M3.8** Findings section with embedded source evidence: each finding lists its import edges as `file:line` with a few lines of source read at scan time · P0 · M
   - depends: M3.7
-  - accept: clicking an evidence item shows the correct lines highlighted; a changed file shows a visible staleness warning
-  - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M3.9** Graph view (package graph, file graph) with cycle highlight; performance spike on Finally's file graph; record result and choose Cytoscape.js or Sigma.js · P1 · M
+  - accept: the excerpt for each edge contains the import text; a missing file is reported, not hidden
+  - verify: cmd `pnpm --filter @gpm/report test`
+- [ ] **M3.9** Diagrams in the report: package dependency graph (ranked layers, fan-in badges, one cycle back-edge in the accent colour, collapse over budget), package matrix (heatmap) and a small diagram per cycle, following the editorial dependency-graph and heatmap conventions · P1 · M
   - depends: M3.7
-  - accept: spike notes in `docs/notes/graph-spike.md` with node/edge counts and frame behaviour; decision OD3 resolved
-  - verify: file `docs/notes/graph-spike.md`
-- [ ] **M3.10** Coverage and limitations panel: scanned/skipped/unresolved counts, snapshot time and revision, analysis-not-run states · P1 · S
+  - accept: a known layered fixture renders in ranked order with no upward edge except a marked cycle; the matrix is lower-triangular for it; no label overlaps (geometry check)
+  - verify: cmd `pnpm --filter @gpm/report test`
+- [ ] **M3.10** Coverage and limitations section: scanned/skipped/unresolved counts with reasons, snapshot time and revision · P1 · S
   - depends: M3.7
-  - accept: fixture with unresolved imports shows nonzero counts and reasons
-  - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M3.11** Self-analysis: `gpm scan .` of this repo works and is viewable · P0 · S
+  - accept: a fixture with unresolved imports shows nonzero counts and reasons
+  - verify: cmd `pnpm --filter @gpm/report test`
+- [ ] **M3.11** Self-analysis: `gpm scan .` and `gpm report` of this repo work · P0 · S
   - depends: M3.9
-  - accept: package graph of this repo matches the intended dependency direction in section 7
+  - accept: the package diagram of this repo matches the intended dependency direction in section 7
   - verify: cmd `pnpm gpm scan .`
+- [ ] **M3.12** `gpm hook install` / `uninstall`: a post-commit git hook that runs scan and report, never blocks or fails a commit, and never overwrites an existing hook · P1 · S
+  - depends: M3.11
+  - accept: after a commit in a fixture repo the report exists and is newer than the commit; uninstall restores the previous hook state
+  - verify: cmd `pnpm --filter @gpm/cli test`
 
-### M4: Explorer
+### M4: Interactive explorer (deferred to M13)
 size: M
-delivers: ego graph with blast radius, package DSM, search and cross-view navigation
-problem: move between views without losing context and answer "what does this affect"
-observable: select a file, see its dependents, jump to its package in the DSM, open its findings
-run: `pnpm gpm serve`
-exit: M4 tasks done
-limits: file and package level only; no symbols
-risks: dense graphs; mitigate with collapse-by-package and default ego depth
-detail: full
+delivers: moved to M13; the static report (M3, M5) comes first
+problem: only worth building once the static report has been used and its gaps are known
+exit: not scheduled
+limits: tasks below are dropped here and recreated in M13
+detail: outline
 
-- [ ] **M4.1** Entity registry and search (⌘K) over packages, files, findings, tasks · P1 · M
-  - depends: M3.7
-  - accept: typing a file name finds it; selecting navigates to its detail view
-  - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M4.2** Ego graph with direct dependencies, dependents and transitive blast radius, depth control · P0 · M
-  - depends: M3.9
-  - accept: blast radius equals the reverse transitive closure on fixtures
-  - verify: cmd `pnpm --filter @gpm/analysis test`
-- [ ] **M4.3** Package/folder DSM with cycle highlighting and cell→edges→evidence drill-down · P0 · M
-  - depends: M3.6, M3.7
-  - accept: ordering puts a known layered fixture in lower-triangular form; cycles are marked
-  - verify: cmd `pnpm --filter @gpm/analysis test`
-- [ ] **M4.4** Selection held in the URL; breadcrumbs; finding→graph→file→evidence navigation · P0 · M
-  - depends: M4.2
-  - accept: reload restores the selected entity and view
-  - verify: cmd `pnpm test:e2e`
-- [ ] **M4.5** Dense-graph handling: collapse by package/directory, edge filtering, stable layout seed · P1 · M
-  - depends: M3.9
-  - accept: Finally's file graph is usable after collapse per the OD2 interactivity target
-  - verify: file `docs/notes/graph-spike.md`
-- [ ] **M4.6** Link roadmap tasks to graph context where a task names an entity (`docs:` to a doc, selection by ID) · P2 · S
-  - depends: M4.4, M1.6
-  - accept: a task detail can open an entity view by ID
-  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M4.1** Entity registry and search (moved to M13.1) · P2 · M
+  - status: dropped
+- [ ] **M4.2** Ego graph with blast radius (moved to M13.2) · P2 · M
+  - status: dropped
+- [ ] **M4.3** Interactive package matrix (moved to M13.3) · P2 · M
+  - status: dropped
+- [ ] **M4.4** Selection held in the URL; cross-view navigation (moved to M13.4) · P2 · M
+  - status: dropped
+- [ ] **M4.5** Dense-graph handling (moved to M13.5) · P2 · M
+  - status: dropped
+- [ ] **M4.6** Roadmap tasks linked to graph context (moved to M13.6) · P2 · S
+  - status: dropped
 
 ### M5: Boundary rules
 size: M
@@ -587,10 +583,10 @@ detail: full
   - depends: M5.2
   - accept: the repo scans with zero boundary findings; introducing a forbidden import on a branch produces one
   - verify: cmd `pnpm gpm scan .`
-- [ ] **M5.4** UI: rules view, violation overlay on graph and DSM · P1 · M
-  - depends: M5.2, M4.3
-  - accept: violating edges are visually distinct and open the finding
-  - verify: cmd `pnpm --filter @gpm/web test`
+- [ ] **M5.4** Report: rules section; violating edges are marked in the package diagram and matrix · P1 · M
+  - depends: M5.2, M3.9
+  - accept: a violating edge is visually distinct and listed with its rule and evidence
+  - verify: cmd `pnpm --filter @gpm/report test`
 - [ ] **M5.5** Example config run against Finally (read-only), stored under `docs/examples/` · P2 · S
   - depends: M5.2
   - accept: findings reviewed manually and every one is either true or explained as a rule gap
@@ -624,10 +620,10 @@ detail: full
   - depends: M6.3, M0.4
   - accept: workflow file exists and passes on main
   - verify: file `.github/workflows/ci.yml`
-- [ ] **M6.5** UI: snapshot/baseline picker, compare view with layout seeded from the baseline, diff overlay, lifecycle filter · P1 · M
-  - depends: M6.2, M4.5
-  - accept: unchanged nodes keep positions between compared snapshots
-  - verify: cmd `pnpm test:e2e`
+- [ ] **M6.5** Report: comparison with the baseline (new, existing and resolved findings, added and removed package dependencies) · P1 · M
+  - depends: M6.2, M3.9
+  - accept: a fixture with one added and one removed dependency shows both, and the unchanged ones are not listed as changes
+  - verify: cmd `pnpm --filter @gpm/report test`
 - [ ] **M6.6** Verify kinds `finding-absent <rule>` and `check` so tasks can depend on analysis results · P2 · S
   - depends: M6.3, M2.4
   - accept: a task with `finding-absent cycles/file` verifies only when no such finding exists
@@ -683,14 +679,39 @@ detail: outline
 
 - [ ] **M11.1** Outline: `files:`/`tests:` keys, link-rot lint, write-back design · P2 · M
 
+### M12: Verification states and display
+size: M
+delivers: Declared/Verified/Failed/Stale task states derived from `.gpm/verification.json`, shown in the roadmap viewer
+problem: see at a glance which ticked tasks are actually proven
+exit: outline only; schedule after the static report has been used
+detail: outline
+
+- [ ] **M12.1** Derived task state with the freshness rule from ADR 0003, one fixture per state · P2 · M
+- [ ] **M12.2** Roadmap viewer: state badges, filter by state, per-check results · P2 · S
+- [ ] **M12.3** Add real `verify:` checks to completed tasks and run them in CI · P2 · S
+
+### M13: Interactive explorer
+size: L
+delivers: search, ego graph with blast radius, interactive package matrix, URL-held selection and dense-graph handling in the web app, on top of the snapshot and findings the report already uses
+problem: navigate large graphs and follow a finding across views without regenerating a report
+exit: outline only; the static report decides which interactions are actually missing
+detail: outline
+
+- [ ] **M13.1** Entity registry and search (⌘K) over packages, files, findings, tasks · P2 · M
+- [ ] **M13.2** Ego graph with direct dependencies, dependents and transitive blast radius, depth control; graph library decided by a spike on a large snapshot (OD3) · P2 · M
+- [ ] **M13.3** Interactive package and folder matrix with drill-down to import evidence · P2 · M
+- [ ] **M13.4** Selection held in the URL; breadcrumbs; finding to graph to file navigation · P2 · M
+- [ ] **M13.5** Dense-graph handling: collapse by package or directory, edge filtering, stable layout seed · P2 · M
+- [ ] **M13.6** Link roadmap tasks to graph context where a task names an entity · P2 · S
+
 ## Open decisions
 
 - [x] **OD1** CI host: GitHub Actions; the owner creates the remote later (repo visibility still open) (blocks M0.4 and M6.4)
   - blocks: M0.4
 - [ ] **OD2** Agree performance targets after the M3 benchmark (proposed values in section 3)
-  - blocks: M4.5
+  - blocks: M13.5
 - [ ] **OD3** Graph library: Cytoscape.js or Sigma.js, decided by the M3.9 spike
-  - blocks: M4.2
+  - blocks: M13.2
 - [ ] **OD4** Severity policy for type-only cycles (proposed: warning, value-level cycles are errors)
   - blocks: M3.6
 - [ ] **OD5** Snapshot retention and size policy; whether the baseline stores entity IDs or fingerprints only (proposed: fingerprints only)

@@ -18,12 +18,13 @@ One shared, evidence-backed model of a codebase, explored through several connec
 | Roadmap | `packages/roadmap` | Parse and lint `roadmap.md`, run `verify:` checks, derive task state. No dependency on analysis |
 | Extractor (TS) | `packages/extractor-ts` | Discover workspace, run the TypeScript compiler API, emit entities, edges, evidence and limitations |
 | Analysis | `packages/analysis` | Graph operations (SCC, closure, DSM ordering, diff), detectors, rule engine, baseline lifecycle |
-| CLI | `packages/cli` | `gpm scan`, `findings`, `check`, `baseline`, `diff`, `verify`, `roadmap lint`, `serve` |
+| Report | `packages/report` | Renders a snapshot and its findings into one self-contained HTML file: inline CSS, inline SVG diagrams (ranked package graph, package matrix, per-cycle diagrams), embedded source excerpts. Pure: same input, same bytes apart from the timestamp. See [ADR 0005](../adr/0005-static-report-first.md) |
+| CLI | `packages/cli` | `gpm scan`, `report`, `hook install`, `findings`, `check`, `baseline`, `diff`, `verify`, `roadmap lint`, `serve` |
 | Server | in `packages/cli` until it needs its own package | Loopback read-only JSON API, SSE reload, static SPA, source-evidence reads |
-| Web | `apps/web` | React SPA: roadmap, findings, graph, DSM, evidence |
+| Web | `apps/web` | React SPA: roadmap viewer and task graph. The analysis views are delivered by the static report first; an interactive explorer comes later (M13) |
 | Fixtures | `fixtures/` | Small repos plus committed expected snapshots/findings (golden) |
 
-Allowed dependency direction: `model` ← `roadmap`, `analysis`, `extractor-ts` ← `cli`. `web` depends on `model` only and reaches data over HTTP. This is also the first rule set the tool enforces on itself (M5.3).
+Allowed dependency direction: `model` ← `roadmap`, `analysis`, `extractor-ts` ← `report` ← `cli`. `web` depends on `model` only and reaches data over HTTP. This is also the first rule set the tool enforces on itself (M5.3).
 
 ## Data flow and pipeline
 
