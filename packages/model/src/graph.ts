@@ -41,14 +41,42 @@ export const externalEntity = z.object({
   name: z.string().min(1),
 });
 
-export const entity = z.discriminatedUnion('type', [packageEntity, fileEntity, externalEntity]);
+export const dbField = z.object({
+  name: z.string().min(1),
+  /** The type as written in the schema: a scalar, an enum or another model. */
+  type: z.string().min(1),
+  optional: z.boolean(),
+  list: z.boolean(),
+  id: z.boolean(),
+  unique: z.boolean(),
+});
+
+/** A database model declared in a Prisma schema (`db:` + model name). */
+export const dbModelEntity = z.object({
+  type: z.literal('db_model'),
+  id: z.string().regex(/^db:/),
+  name: z.string().min(1),
+  /** The schema file that declares it. */
+  path: repoPath,
+  fields: z.array(dbField),
+});
+
+export const entity = z.discriminatedUnion('type', [
+  packageEntity,
+  fileEntity,
+  externalEntity,
+  dbModelEntity,
+]);
 
 export const importKind = z.enum(['static', 'reexport', 'dynamic', 'require']);
 
 export const edge = z.object({
   id: z.string().min(1),
-  /** `imports`: file to file, package or external. `depends_on`: package to package or external, derived from imports. */
-  type: z.enum(['imports', 'depends_on']),
+  /**
+   * `imports`: file to file, package or external. `depends_on`: package to package or external,
+   * derived from imports. `relates_to`: database model to the model it references (foreign-key side).
+   */
+  type: z.enum(['imports', 'depends_on', 'relates_to']),
   from: z.string().min(1),
   to: z.string().min(1),
   origin,
@@ -60,6 +88,11 @@ export const edge = z.object({
     typeOnly: z.boolean().optional(),
     /** `depends_on` only: number of file-level imports it is derived from. */
     imports: z.number().int().min(1).optional(),
+    /** `relates_to` only: the relation field in the declaring model. */
+    field: z.string().optional(),
+    cardinality: z.enum(['many-to-one', 'one-to-one', 'many-to-many']).optional(),
+    /** `relates_to` only: the foreign key may be null. */
+    optional: z.boolean().optional(),
   }),
   evidence: z.array(evidence),
 });
@@ -100,6 +133,8 @@ export type Evidence = z.infer<typeof evidence>;
 export type PackageEntity = z.infer<typeof packageEntity>;
 export type FileEntity = z.infer<typeof fileEntity>;
 export type ExternalEntity = z.infer<typeof externalEntity>;
+export type DbField = z.infer<typeof dbField>;
+export type DbModelEntity = z.infer<typeof dbModelEntity>;
 export type Entity = z.infer<typeof entity>;
 export type ImportKind = z.infer<typeof importKind>;
 export type Edge = z.infer<typeof edge>;
@@ -110,6 +145,7 @@ export type Snapshot = z.infer<typeof snapshot>;
 export const packageId = (name: string) => `pkg:${name}`;
 export const fileId = (path: string) => `file:${path}`;
 export const externalId = (name: string) => `ext:${name}`;
+export const dbModelId = (name: string) => `db:${name}`;
 
 /** Stable JSON: object keys sorted, so equal data hashes equally. */
 export function canonicalJson(value: unknown): string {

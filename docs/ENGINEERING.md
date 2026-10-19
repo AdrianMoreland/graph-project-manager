@@ -98,6 +98,7 @@ All its tasks done and verified, its `exit:` condition true, its `run:` commands
 | Router | TanStack Router (code-based routes) | as in Finally; selection will live in the URL (M4) |
 | Markdown in the UI | react-markdown + remark-gfm | renders linked docs without raw HTML |
 | Oracle (devDependency of extractor-ts) | dependency-cruiser 17.2.0, exact | 17.3+ and 18 pull `watskeburt` 5/6, which need Node 22.13+. It only parses TypeScript below 6, so `pnpm-workspace.yaml` `packageExtensions` gives it its own `typescript` 5.9.3. Move to 18.x with the Node upgrade |
+| Prisma schema parser (extractor-ts) | @mrleebo/prisma-ast 0.16.0, exact | [ADR 0006](adr/0006-additional-extractors-and-prisma.md); parses `*.prisma` files, a schema it cannot read becomes a limitation |
 | DOM tests | jsdom 28.1 + Testing Library | jsdom 29+ needs Node 22.13+; raise with the Node floor |
 | E2E (from M1.9) | Playwright | |
 

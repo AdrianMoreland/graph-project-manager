@@ -2,7 +2,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { analyzeSnapshot, ingestKnip, type Analysis } from '@gpm/analysis';
-import { createSnapshot, extract, readSnapshot, writeSnapshot } from '@gpm/extractor-ts';
+import {
+  createSnapshot,
+  extract,
+  prismaExtractor,
+  readSnapshot,
+  withExtractors,
+  writeSnapshot,
+} from '@gpm/extractor-ts';
 import {
   gpmConfig,
   knipReport,
@@ -120,7 +127,11 @@ export async function performScan(
   if (!config.ok) return { error: config.reason };
 
   const started = Date.now();
-  const extraction = await extract({ root, exclude: config.exclude });
+  const base = await extract({ root, exclude: config.exclude });
+  const extraction = await withExtractors(base, [prismaExtractor], {
+    root,
+    exclude: config.exclude,
+  });
   const revision = await readRevision(root);
   const snapshot = createSnapshot(extraction, {
     commit: revision.commit,

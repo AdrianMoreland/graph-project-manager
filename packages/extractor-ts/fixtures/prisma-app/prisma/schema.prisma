@@ -1,0 +1,54 @@
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  MEMBER
+}
+
+model User {
+  id      Int      @id @default(autoincrement())
+  email   String   @unique
+  role    Role     @default(MEMBER)
+  posts   Post[]
+  profile Profile?
+}
+
+model Profile {
+  id     Int  @id
+  userId Int  @unique
+  user   User @relation(fields: [userId], references: [id])
+}
+
+model Post {
+  id       Int    @id
+  authorId Int
+  author   User   @relation("Authored", fields: [authorId], references: [id])
+  reviewId Int?
+  review   Review? @relation(fields: [reviewId], references: [id])
+  tags     Tag[]
+}
+
+model Review {
+  id    Int    @id
+  posts Post[]
+}
+
+model Tag {
+  id    Int    @id
+  posts Post[]
+}
+
+model Membership {
+  userId Int
+  teamId Int
+  user   User @relation(fields: [userId], references: [id])
+  team   Team @relation(fields: [teamId], references: [id])
+  @@id([userId, teamId])
+}
+
+model Team {
+  id      Int          @id
+  members Membership[]
+}

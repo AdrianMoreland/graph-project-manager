@@ -45,9 +45,18 @@ function walk(root: string, dir: string, out: string[]): void {
  * Source files of the repository, repo-relative with `/` separators. Uses git so `.gitignore` is
  * respected exactly; outside a git repository it walks the tree and skips well-known output dirs.
  */
-export async function listSourceFiles(
+export function listSourceFiles(
   root: string,
   exclude: readonly string[],
+): Promise<{ files: string[]; excluded: number }> {
+  return listFiles(root, exclude, isSourceFile);
+}
+
+/** Same rules as `listSourceFiles`, for any kind of file: git's view of the tree, `exclude` prefixes applied. */
+export async function listFiles(
+  root: string,
+  exclude: readonly string[],
+  wanted: (path: string) => boolean,
 ): Promise<{ files: string[]; excluded: number }> {
   let all: string[];
   const listed = await git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard']);
@@ -58,7 +67,7 @@ export async function listSourceFiles(
     walk(root, '', all);
   }
   const candidates = [...new Set(all)].filter(
-    (p) => isSourceFile(p) && existsSync(join(root, p)) && !p.split('/').includes('node_modules'),
+    (p) => wanted(p) && existsSync(join(root, p)) && !p.split('/').includes('node_modules'),
   );
   const prefixes = exclude.map((e) => e.replace(/\/+$/, ''));
   const files = candidates.filter((p) => !prefixes.some((e) => p === e || p.startsWith(`${e}/`)));

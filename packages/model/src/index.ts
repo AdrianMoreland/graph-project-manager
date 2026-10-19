@@ -43,6 +43,9 @@ export {
   assurance,
   canonicalJson,
   coverage,
+  dbField,
+  dbModelEntity,
+  dbModelId,
   edge,
   entity,
   evidence,
@@ -59,6 +62,8 @@ export {
 } from './graph.js';
 export type {
   Coverage,
+  DbField,
+  DbModelEntity,
   Edge,
   Entity,
   Evidence,

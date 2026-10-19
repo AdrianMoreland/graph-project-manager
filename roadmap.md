@@ -713,7 +713,13 @@ problem: relate code structure to APIs and data
 exit: outline only; schedule after M14
 detail: outline
 
-- [ ] **M10.1** Prisma schema extractor and entity-relationship diagram in the report; extract the plugin interface only now · P2 · M
+- [x] **M10.1** Prisma schema extractor and entity-relationship diagram in the report; extract the plugin interface only now · P2 · M
+  - depends: M3.4
+  - accept: on a fixture schema, models, fields and foreign-key relations (with cardinality and source line) are in the snapshot; the report gets a data-model section with a diagram, a relation table and a field table per model; a schema that cannot be parsed is a limitation; `Extractor` is a plain interface with the Prisma extractor as its second implementation
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+  - verify: cmd `pnpm --filter @gpm/report test`
+  - verify: cmd `pnpm --filter @gpm/cli test`
+  - docs: docs/adr/0006-additional-extractors-and-prisma.md
 - [ ] **M10.2** NestJS module graph and module DSM from `@Module` decorators via the compiler API; `forwardRef` edges flagged; dynamic modules listed as unresolved · P2 · L
 - [ ] **M10.3** Outline: API surface map, module-by-table CRUD ownership matrix, endpoint-by-guard matrix · P2 · L
 - [ ] **M10.4** Outline: Zod contract drift between schema, DTO and Prisma model · P3 · L

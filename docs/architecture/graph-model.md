@@ -39,7 +39,8 @@ Snapshots keep ranges and at most a short excerpt. The static report embeds a fe
 | ExternalPackage | yes | `ext:<package name>` | npm dependency, no internals |
 | Symbol, Class, Function, Method | no (reserved) | `sym:<file path>#<qualified name>` | needs type-aware extraction |
 | Route, Endpoint, ApiContract | no | | M10 |
-| Schema, Table, Column, Index, Constraint | no | | M10 |
+| DbModel | yes (M10.1) | `db:<model name>` | a model declared in a Prisma schema, with its fields; the schema file is its `path` ([ADR 0006](../adr/0006-additional-extractors-and-prisma.md)) |
+| Table, Column, Index, Constraint | no | | M10 |
 | Test, TestSuite, CoverageRecord | no | | later |
 | Commit, PullRequest, Deployment, WorkItem | no | `commit:<sha>` | M8 |
 | Trace, Span, QueryObservation | no | | later (runtime) |
@@ -56,6 +57,7 @@ ID rules: POSIX separators, no leading `./`, case preserved, Unicode NFC. IDs ar
 | `imports` | File→File or File→ExternalPackage | yes | inferred | TS compiler API | attributes: `kind` (static, reexport, dynamic-literal, require), `typeOnly`, evidence |
 | `depends_on` (declared) | Package→Package or Package→ExternalPackage | yes | declared | package.json | `dev`, `peer`, `prod` kind |
 | `depends_on` (derived) | Package→Package | yes | inferred | aggregate of `imports` | count + sample evidence; compared with declared one for drift (V1) |
+| `relates_to` | DbModel→DbModel | yes (M10.1) | declared | Prisma schema | from the model holding the foreign key to the model it references; attributes: `field`, `cardinality` (`many-to-one`, `one-to-one`, `many-to-many`), `optional`; implicit many-to-many is one edge from the model that sorts first |
 | `exposes` | Package→File | M5 | declared | package.json `exports`/`main` or config `public-api` | defines public API for deep-import rule |
 | `violates` | Finding→Entity | M3 | inferred | detector | |
 | `supported_by` | Finding→Evidence | M3 | n/a | detector | embedded, not an edge in storage |

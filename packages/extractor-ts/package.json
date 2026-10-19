@@ -20,6 +20,7 @@
   },
   "dependencies": {
     "@gpm/model": "workspace:*",
+    "@mrleebo/prisma-ast": "0.16.0",
     "typescript": "6.0.3"
   },
   "devDependencies": {
