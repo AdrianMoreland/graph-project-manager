@@ -20,7 +20,7 @@ pnpm gpm scan <repo> --out <dir>           # analyse a repository without writin
 pnpm gpm hook install                      # regenerate the report after every commit (from M3)
 pnpm gpm baseline update                   # accept today's findings; commit gpm.baseline.json (from M6)
 pnpm gpm check                             # CI gate: exit 1 on findings not in the baseline (from M6)
-pnpm gpm diff --base-snapshot <file>         # file-level diff of the latest snapshot against a saved one (from M14)
+pnpm gpm diff [--base-snapshot <file>]       # what changed since the committed baseline (packages) or a saved snapshot (files too) (from M14)
 ```
 
 `gpm.config.json` at the repository root can list `exclude` path prefixes (for example intentionally broken fixtures); a broken config stops the scan instead of being ignored.

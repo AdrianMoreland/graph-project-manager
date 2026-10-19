@@ -656,7 +656,7 @@ detail: full
   - depends: M6.1
   - accept: a fixture pair with one added file, one removed import and one new package dependency lists exactly those; identical inputs give an empty diff
   - verify: cmd `pnpm --filter @gpm/analysis test`
-- [ ] **M14.2** Diff base selection: the committed `gpm.baseline.json` by default, or `--base-snapshot <file>` for a saved snapshot; clear exit 2 when the base is missing or damaged · P1 · S
+- [x] **M14.2** Diff base selection: the committed `gpm.baseline.json` by default, or `--base-snapshot <file>` for a saved snapshot; clear exit 2 when the base is missing or damaged · P1 · S
   - depends: M14.1
   - accept: both bases are covered by tests, including a missing file
   - verify: cmd `pnpm --filter @gpm/cli test`
