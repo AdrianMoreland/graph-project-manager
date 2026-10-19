@@ -7,7 +7,15 @@ import type { Snapshot } from '@gpm/model';
 import { excerptKey, makeExcerpt, renderReport, type Excerpt } from '@gpm/report';
 import type { Io } from './io.js';
 import { compareRepository } from './baseline.js';
-import { OUT_OPTION, loadLatest, readConfig, summarise } from './scan.js';
+import {
+  KNIP_OPTION,
+  OUT_OPTION,
+  loadLatest,
+  mergeFindings,
+  readConfig,
+  readKnipFindings,
+  summarise,
+} from './scan.js';
 import { getVersion } from './version.js';
 
 export const REPORT_PATH = '.gpm/report/index.html';
@@ -44,7 +52,11 @@ export function reportCommand(args: string[], io: Io): number {
   let positionals: string[];
   let values;
   try {
-    ({ positionals, values } = parseArgs({ args, allowPositionals: true, options: OUT_OPTION }));
+    ({ positionals, values } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { ...OUT_OPTION, ...KNIP_OPTION },
+    }));
   } catch (error) {
     io.err(
       `${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm report [path] [--out dir]\n`,
@@ -63,8 +75,18 @@ export function reportCommand(args: string[], io: Io): number {
     io.err(`${config.reason}\n`);
     return 2;
   }
-  const { findings, violationsPerRule } = analyzeSnapshot(loaded.snapshot, config.boundaries);
-  const compared = compareRepository(root, loaded.snapshot);
+  const knip = readKnipFindings(
+    values.knip === undefined ? undefined : resolve(io.cwd(), values.knip),
+    loaded.snapshot,
+  );
+  if ('error' in knip) {
+    io.err(`${knip.error}\n`);
+    return 2;
+  }
+  const analysis = analyzeSnapshot(loaded.snapshot, config.boundaries);
+  const { violationsPerRule } = analysis;
+  const findings = mergeFindings(analysis.findings, knip.findings);
+  const compared = compareRepository(root, loaded.snapshot, knip.findings);
   if ('error' in compared) {
     io.err(`${compared.error}
 `);

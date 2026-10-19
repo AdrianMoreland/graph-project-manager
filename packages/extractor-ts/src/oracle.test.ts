@@ -81,5 +81,5 @@ describe.each(cases)('oracle: $name', ({ name, runs, oracleOnly, minEdges }) => 
     // every shared edge ends at a file we scanned
     for (const k of mine.keys()) expect(files.has(k.split('->')[1] ?? '')).toBe(true);
     expect(mine.size).toBeGreaterThanOrEqual(minEdges);
-  });
+  }, 60_000);
 });

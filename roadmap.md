@@ -682,7 +682,11 @@ limits: heuristic findings are labelled with assurance and limits
 detail: outline
 
 - [ ] **M7.1** Outline: deterministic metrics first, then dead-code heuristics · P2 · L
-- [ ] **M7.2** Ingest knip JSON output as findings (rule `dead-code/*`, assurance heuristic, evidence file and line); no own detector · P2 · M
+- [x] **M7.2** Ingest knip JSON output as findings (rule `dead-code/*`, assurance heuristic, evidence file and line); no own detector · P2 · M
+  - depends: M6.1
+  - accept: a real `knip --reporter json` result yields heuristic `dead-code/unused-file|unused-export|unused-type|unused-dependency` findings with file and line evidence; `--knip <file>` adds them to `findings`, `check`, `baseline update` and `report`; a missing or non-knip file exits 2
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+  - verify: cmd `pnpm --filter @gpm/cli test`
 
 ### M8: Git history
 size: L

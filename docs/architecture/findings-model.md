@@ -58,6 +58,7 @@ Every detector ships a declaration (schema in `packages/model`, file next to the
 | `cycles/package` | M3 | deterministic | derived package `depends_on` | package SCCs | same |
 | `boundary/forbidden-dependency` | M5 | deterministic | `imports`, config groups and rules | one finding per (from, to) pair violating a `forbid` or `allow-only` rule, with the import evidence | only as accurate as group membership in the config |
 | `boundary/deep-import` | M5 | deterministic | `imports`, `exposes` | imports that reach inside another package's non-public files | packages without declared public API are skipped and listed |
+| `dead-code/unused-file`, `unused-export`, `unused-type`, `unused-dependency` | M7.2 | heuristic (confidence medium) | a saved `knip --reporter json` result, passed with `--knip file` | what knip reports, with file and line; gpm has no dead-code detector of its own | knip's blind spots: dynamic and string-based loading, framework conventions; entries with a non-repo-relative path are skipped |
 
 **Type-only cycles** are reported with severity `warning` and a note by default, value-level cycles as `error` (proposed, OD4).
 

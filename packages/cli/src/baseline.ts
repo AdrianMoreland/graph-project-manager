@@ -4,7 +4,13 @@ import { parseArgs } from 'node:util';
 import { compareToBaseline, createBaseline } from '@gpm/analysis';
 import { baselineFile, type BaselineFile, type Finding, type Snapshot } from '@gpm/model';
 import type { Io } from './io.js';
-import { OUT_OPTION, analyzeRepository, performScan } from './scan.js';
+import {
+  KNIP_OPTION,
+  OUT_OPTION,
+  analyzeRepository,
+  performScan,
+  readKnipFindings,
+} from './scan.js';
 
 export const BASELINE_FILE = 'gpm.baseline.json';
 
@@ -41,10 +47,11 @@ export function writeBaselineFile(root: string, baseline: BaselineFile): void {
 export function compareRepository(
   root: string,
   snapshot: Snapshot,
+  extra: readonly Finding[] = [],
 ):
   | { findings: Finding[]; comparison: ReturnType<typeof compareToBaseline>; hasBaseline: boolean }
   | { error: string } {
-  const analysis = analyzeRepository(root, snapshot);
+  const analysis = analyzeRepository(root, snapshot, extra);
   if ('error' in analysis) return analysis;
   const read = readBaselineFile(root);
   if (read.kind === 'invalid')
@@ -79,12 +86,17 @@ export async function scanForVerdict(
 export async function baselineCommand(args: string[], io: Io): Promise<number> {
   const [action, ...rest] = args;
   if (action !== 'update') {
-    io.err('Usage: gpm baseline update [path]\n');
+    io.err('Usage: gpm baseline update [path] [--knip file]\n');
     return 2;
   }
   let positionals: string[];
+  let values;
   try {
-    ({ positionals } = parseArgs({ args: rest, allowPositionals: true, options: {} }));
+    ({ positionals, values } = parseArgs({
+      args: rest,
+      allowPositionals: true,
+      options: KNIP_OPTION,
+    }));
   } catch (error) {
     io.err(`${error instanceof Error ? error.message : 'Bad arguments'}\n`);
     return 2;
@@ -95,7 +107,15 @@ export async function baselineCommand(args: string[], io: Io): Promise<number> {
     io.err(`Cannot update the baseline: ${loaded.error}\n`);
     return 2;
   }
-  const analysis = analyzeRepository(root, loaded.snapshot);
+  const knip = readKnipFindings(
+    values.knip === undefined ? undefined : resolve(io.cwd(), values.knip),
+    loaded.snapshot,
+  );
+  if ('error' in knip) {
+    io.err(`Cannot update the baseline: ${knip.error}\n`);
+    return 2;
+  }
+  const analysis = analyzeRepository(root, loaded.snapshot, knip.findings);
   if ('error' in analysis) {
     io.err(`${analysis.error}\n`);
     return 2;
@@ -137,7 +157,12 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
     ({ values, positionals } = parseArgs({
       args,
       allowPositionals: true,
-      options: { 'fail-on': { type: 'string' }, json: { type: 'boolean' }, ...OUT_OPTION },
+      options: {
+        'fail-on': { type: 'string' },
+        json: { type: 'boolean' },
+        ...OUT_OPTION,
+        ...KNIP_OPTION,
+      },
     }));
   } catch (error) {
     io.err(
@@ -163,7 +188,12 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
   const scanned = await scanForVerdict(root, out);
   if ('error' in scanned) return incomplete(scanned.error);
   const { snapshot } = scanned;
-  const compared = compareRepository(root, snapshot);
+  const knip = readKnipFindings(
+    values.knip === undefined ? undefined : resolve(io.cwd(), values.knip),
+    snapshot,
+  );
+  if ('error' in knip) return incomplete(knip.error);
+  const compared = compareRepository(root, snapshot, knip.findings);
   if ('error' in compared) return incomplete(compared.error);
   const { comparison, hasBaseline } = compared;
 

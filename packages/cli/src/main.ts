@@ -18,17 +18,17 @@ export type { Io } from './io.js';
 const USAGE = `Usage: gpm <command>
 
 Commands:
-  scan [path] [--out dir]                     read the repository into .gpm/snapshots/latest.json
-  report [path] [--out dir]                   write the static report to .gpm/report/index.html
-  findings [path]                             list the findings of the latest snapshot
-  check [path] [--fail-on error|warning] [--json]   scan and fail on findings not in the baseline
-  diff [path] [--base-snapshot <file>] [--json] file-level diff of the latest snapshot against a base
-  pr-comment [path] [--base-snapshot <file>]   markdown impact summary on stdout (never posts)
-  baseline update [path]                      accept today's findings as the baseline (gpm.baseline.json)
-  hook install|uninstall [path]               regenerate the report after every commit
-  roadmap lint [file]                         check roadmap.md (default: ./roadmap.md)
-  verify <task-id...|--all> [--roadmap file]   run the tasks' verify checks, record results in .gpm/verification.json
-  serve [--roadmap file] [--port n] [--web dir]   local roadmap viewer on 127.0.0.1 (default port 4747)
+  scan [path] [--out dir]                                        read the repository into .gpm/snapshots/latest.json
+  report [path] [--out dir] [--knip file]                        write the static report to .gpm/report/index.html
+  findings [path] [--knip file]                                  list the findings of the latest snapshot
+  check [path] [--fail-on error|warning] [--json] [--knip file]  scan and fail on findings not in the baseline
+  diff [path] [--base-snapshot file] [--json]                    what changed against the baseline or a saved snapshot
+  pr-comment [path] [--base-snapshot file]                       markdown impact summary on stdout (never posts)
+  baseline update [path] [--knip file]                           accept today's findings as the baseline (gpm.baseline.json)
+  hook install|uninstall [path]                                  regenerate the report after every commit
+  roadmap lint [file]                                            check roadmap.md (default: ./roadmap.md)
+  verify <task-id...|--all> [--roadmap file]                     run the tasks' verify checks, record results in .gpm/verification.json
+  serve [--roadmap file] [--port n] [--web dir]                  local roadmap viewer on 127.0.0.1 (default port 4747)
   --version, --help
 `;
 

@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { analyzeSnapshot, type Analysis } from '@gpm/analysis';
+import { analyzeSnapshot, ingestKnip, type Analysis } from '@gpm/analysis';
 import { createSnapshot, extract, readSnapshot, writeSnapshot } from '@gpm/extractor-ts';
 import {
   gpmConfig,
+  knipReport,
   validateBoundaries,
   type Boundaries,
   type Finding,
@@ -19,6 +20,28 @@ export const LATEST = `${SNAPSHOT_DIR}/latest.json`;
 
 /** `--out dir`: where `.gpm/` is written, so a repository can be analysed without being touched. */
 export const OUT_OPTION = { out: { type: 'string' } } as const;
+
+/** `--knip file`: a `knip --reporter json` result to add as `dead-code/*` findings. */
+export const KNIP_OPTION = { knip: { type: 'string' } } as const;
+
+/** Dead-code findings from a saved knip report, or the reason it cannot be used. */
+export function readKnipFindings(
+  path: string | undefined,
+  snapshot: Snapshot,
+): { findings: Finding[] } | { error: string } {
+  if (path === undefined) return { findings: [] };
+  let json: unknown;
+  try {
+    json = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return {
+      error: `Cannot read knip report ${path} (expected the output of: knip --reporter json)`,
+    };
+  }
+  const parsed = knipReport.safeParse(json);
+  if (!parsed.success) return { error: `${path} is not a knip JSON report` };
+  return { findings: ingestKnip(parsed.data, snapshot).findings };
+}
 
 type ConfigRead =
   { ok: true; exclude: string[]; boundaries?: Boundaries } | { ok: false; reason: string };
@@ -51,10 +74,22 @@ export function readConfig(root: string): ConfigRead {
 }
 
 /** Findings of every detector, with the repository's own configuration applied. */
-export function analyzeRepository(root: string, snapshot: Snapshot): Analysis | { error: string } {
+export function analyzeRepository(
+  root: string,
+  snapshot: Snapshot,
+  extra: readonly Finding[] = [],
+): Analysis | { error: string } {
   const config = readConfig(root);
   if (!config.ok) return { error: config.reason };
-  return analyzeSnapshot(snapshot, config.boundaries);
+  const analysis = analyzeSnapshot(snapshot, config.boundaries);
+  return { ...analysis, findings: mergeFindings(analysis.findings, extra) };
+}
+
+/** Detector findings plus imported ones, in the order the detectors use. */
+export function mergeFindings(own: readonly Finding[], extra: readonly Finding[]): Finding[] {
+  return [...own, ...extra].sort(
+    (a, b) => a.ruleId.localeCompare(b.ruleId) || a.id.localeCompare(b.id),
+  );
 }
 
 /** Loads the latest snapshot of a repository, or explains why it cannot. */
@@ -145,7 +180,11 @@ export function findingsCommand(args: string[], io: Io): number {
   let positionals: string[];
   let values;
   try {
-    ({ positionals, values } = parseArgs({ args, allowPositionals: true, options: OUT_OPTION }));
+    ({ positionals, values } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { ...OUT_OPTION, ...KNIP_OPTION },
+    }));
   } catch (error) {
     io.err(`${error instanceof Error ? error.message : 'Bad arguments'}\n`);
     return 2;
@@ -156,7 +195,15 @@ export function findingsCommand(args: string[], io: Io): number {
     io.err(`${loaded.error}\n`);
     return 2;
   }
-  const analysis = analyzeRepository(root, loaded.snapshot);
+  const knip = readKnipFindings(
+    values.knip === undefined ? undefined : resolve(io.cwd(), values.knip),
+    loaded.snapshot,
+  );
+  if ('error' in knip) {
+    io.err(`${knip.error}\n`);
+    return 2;
+  }
+  const analysis = analyzeRepository(root, loaded.snapshot, knip.findings);
   if ('error' in analysis) {
     io.err(`${analysis.error}\n`);
     return 2;
