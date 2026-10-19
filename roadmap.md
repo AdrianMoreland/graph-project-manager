@@ -660,7 +660,7 @@ detail: full
   - depends: M14.1
   - accept: both bases are covered by tests, including a missing file
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M14.3** `gpm pr-comment`: markdown summary of new and resolved findings, added and removed package dependencies, count of files changed and files that depend on them; prints to stdout and never posts · P0 · M
+- [x] **M14.3** `gpm pr-comment`: markdown summary of new and resolved findings, added and removed package dependencies, count of files changed and files that depend on them; prints to stdout and never posts · P0 · M
   - depends: M14.1, M6.5
   - accept: output for the fixture pair matches a stored expected file; a clean diff says so in one line
   - verify: cmd `pnpm --filter @gpm/cli test`

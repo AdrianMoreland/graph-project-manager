@@ -7,6 +7,7 @@ import { startServer } from './server/server.js';
 import { baselineCommand, checkCommand } from './baseline.js';
 import { diffCommand } from './diff.js';
 import { hookCommand } from './hook.js';
+import { prCommentCommand } from './pr-comment.js';
 import { reportCommand } from './report-command.js';
 import { findingsCommand, scanCommand } from './scan.js';
 import { verifyCommand } from './verify.js';
@@ -22,6 +23,7 @@ Commands:
   findings [path]                             list the findings of the latest snapshot
   check [path] [--fail-on error|warning] [--json]   scan and fail on findings not in the baseline
   diff [path] [--base-snapshot <file>] [--json] file-level diff of the latest snapshot against a base
+  pr-comment [path] [--base-snapshot <file>]   markdown impact summary on stdout (never posts)
   baseline update [path]                      accept today's findings as the baseline (gpm.baseline.json)
   hook install|uninstall [path]               regenerate the report after every commit
   roadmap lint [file]                         check roadmap.md (default: ./roadmap.md)
@@ -61,6 +63,8 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
       return checkCommand(rest, io);
     case 'diff':
       return diffCommand(rest, io);
+    case 'pr-comment':
+      return prCommentCommand(rest, io);
     case 'baseline':
       return baselineCommand(rest, io);
     case 'hook':
