@@ -10,3 +10,5 @@ export { analyzeSnapshot } from './analyze.js';
 export type { Analysis } from './analyze.js';
 export { compareToBaseline, createBaseline, packageDependencies } from './baseline.js';
 export type { Comparison } from './baseline.js';
+export { diffSnapshots, isEmptyDiff } from './diff.js';
+export type { ImportChange, SnapshotDiff } from './diff.js';

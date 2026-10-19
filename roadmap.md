@@ -652,7 +652,7 @@ limits: path-based identities, so moves show as remove plus add; the comment lin
 risks: needs the GitHub remote (OD1) and a CI run (M1.9) before the Action can be proven; mitigate by keeping diff and comment as plain CLI commands first
 detail: full
 
-- [ ] **M14.1** `gpm diff`: file-level diff between the latest snapshot and a base (added and removed files, imports and package dependencies, by ID), text and `--json` · P0 · M
+- [x] **M14.1** `gpm diff`: file-level diff between the latest snapshot and a base (added and removed files, imports and package dependencies, by ID), text and `--json` · P0 · M
   - depends: M6.1
   - accept: a fixture pair with one added file, one removed import and one new package dependency lists exactly those; identical inputs give an empty diff
   - verify: cmd `pnpm --filter @gpm/analysis test`
