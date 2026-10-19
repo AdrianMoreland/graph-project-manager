@@ -6,3 +6,7 @@ onlyBuiltDependencies:
   - esbuild
 overrides:
   eslint-visitor-keys: ^4.2.1
+packageExtensions:
+  dependency-cruiser:
+    dependencies:
+      typescript: 5.9.3

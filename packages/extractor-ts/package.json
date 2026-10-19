@@ -9,7 +9,9 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
@@ -21,6 +23,7 @@
     "typescript": "6.0.3"
   },
   "devDependencies": {
+    "dependency-cruiser": "17.2.0",
     "tsup": "^8.5.1",
     "vitest": "^5.0.5"
   }

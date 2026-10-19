@@ -511,7 +511,7 @@ detail: full
   - depends: M3.3
   - accept: two scans of the same revision have equal content hash apart from timestamps
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M3.5** Oracle test against dependency-cruiser on fixtures; a read-only comparison on Finally is recorded, not blocking · P1 · M
+- [x] **M3.5** Oracle test against dependency-cruiser on fixtures; a read-only comparison on Finally is recorded, not blocking · P1 · M
   - depends: M3.4
   - accept: no unexplained edge differences on fixtures; Finally differences listed in `docs/notes/oracle-finally.md` when run
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
