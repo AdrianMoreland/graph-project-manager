@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-10-18 end of day · MVP scope reached apart from M3.5 (oracle test) · done and verified by running them: M0 to M3 (except M3.5), M5, M6, most of M1 and M2 · open: M1.9 (the CI job is written but has never run, no remote yet), M3.5, M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M7 to M11 outlines
+**Last consolidated:** 2026-10-19 · MVP scope reached apart from M3.5 (oracle test) · done and verified by running them: M0 to M3 (except M3.5), M5, M6, most of M1 and M2 · next: M14 (PR diff and CI action; M14.1 to M14.3 need no remote), then M7.2, M10.1, M10.2 · open: M1.9 (the CI job is written but has never run, no remote yet), M3.5, M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -68,6 +68,10 @@ Single source of truth for what to build and in what order. The product's own ro
 | CD12 | Name | "Graph Project Manager", CLI `gpm`; the name is easy to change |
 | CD13 | Repo | Local git repo, no remote yet; no tool attribution in tracked files |
 | CD14 | Report first (2026-10-18) | First analysis deliverable is a static HTML report generated after each commit, not an interactive app; roadmap tooling stays minimal; graph visuals follow the editorial diagram conventions ([ADR 0005](docs/adr/0005-static-report-first.md)) |
+| CD15 | PR diff early (2026-10-19) | After the MVP the next milestone is the PR diff and impact comment (M14), ahead of new analysis. The committed `gpm.baseline.json` is the default diff base, so a PR run needs no snapshot download; a cached main snapshot is an optional base for file-level diffs |
+| CD16 | Distribution (2026-10-19) | The tool repo holds the code, CLI and a thin composite GitHub Action. An app repo holds only `gpm.config.json`, `gpm.baseline.json` and a short workflow file; no tool code lives in it |
+| CD17 | Framework order (2026-10-19) | Prisma schema first, then the NestJS module graph and DSM (M10), parsed with the compiler API already in use. Dead code ingests knip output as findings; no own detector (M7.2) |
+| CD18 | Deterministic default path (2026-10-19) | Scan, diff, check and report are deterministic and never call a model. Any later annotation is opt-in, cached by input hash, tagged `provenance=llm`, and may only reference IDs that exist in the snapshot (M15) |
 
 ### Assumptions (not yet validated)
 - AS1. Finally and Goldilocks scan in tens of seconds, not minutes. Checked in M3.
@@ -80,6 +84,9 @@ Single source of truth for what to build and in what order. The product's own ro
 - Markdown + YAML blocks, or YAML source with generated markdown: noisier or drift-prone.
 - Heuristic linking of tasks to tests/commits as "verification": contradicts the no-heuristic-as-proof principle.
 - Plugin system before a second real extractor exists; multi-language support before TS works well.
+- SQLite or DuckDB snapshots (2026-10-19): JSON with a content hash is enough at this size; revisit only if queries get slow in M13.
+- Supabase or any hosted store (2026-10-19): personal, local-first tool; a hosted phase would store full snapshots for main only and short-lived diffs for PRs, designed when it is needed.
+- Interactive viewer shell before the PR diff (2026-10-19): conflicts with ADR 0005; it stays in M13.
 
 ---
 
@@ -633,15 +640,49 @@ detail: full
   - accept: the README lists the commands in the order a new project uses them
   - verify: file `README.md`
 
+### M14: PR diff and CI action
+size: M
+stage: v1
+delivers: a file-level diff between two states of a repo, a markdown impact summary for pull requests, and a thin GitHub Action that runs the gate and posts it
+problem: make each pull request show what it added, removed or broke, so a CI run is more than regenerated pictures
+observable: on a branch that adds an import and a cycle, `gpm diff` lists the added file and edge and `gpm pr-comment` prints a summary naming the new finding
+run: `pnpm gpm diff && pnpm gpm pr-comment`
+exit: the Action runs on a pull request in a real GitHub repo and the comment appears
+limits: path-based identities, so moves show as remove plus add; the comment links to a report artifact, it does not embed diagrams
+risks: needs the GitHub remote (OD1) and a CI run (M1.9) before the Action can be proven; mitigate by keeping diff and comment as plain CLI commands first
+detail: full
+
+- [ ] **M14.1** `gpm diff`: file-level diff between the latest snapshot and a base (added and removed files, imports and package dependencies, by ID), text and `--json` · P0 · M
+  - depends: M6.1
+  - accept: a fixture pair with one added file, one removed import and one new package dependency lists exactly those; identical inputs give an empty diff
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+- [ ] **M14.2** Diff base selection: the committed `gpm.baseline.json` by default, or `--base-snapshot <file>` for a saved snapshot; clear exit 2 when the base is missing or damaged · P1 · S
+  - depends: M14.1
+  - accept: both bases are covered by tests, including a missing file
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M14.3** `gpm pr-comment`: markdown summary of new and resolved findings, added and removed package dependencies, count of files changed and files that depend on them; prints to stdout and never posts · P0 · M
+  - depends: M14.1, M6.5
+  - accept: output for the fixture pair matches a stored expected file; a clean diff says so in one line
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M14.4** Composite GitHub Action in the tool repo: install, scan, `gpm check`, post or update one pull request comment with `GITHUB_TOKEN`, upload the report as an artifact · P1 · M
+  - depends: M14.3, M1.9
+  - accept: the action runs on a pull request in a real repo and the comment appears once and is updated on later pushes
+  - verify: file `action/action.yml`
+- [ ] **M14.5** Cache the main-branch snapshot in CI and use it as the diff base for the file-level diff · P2 · S
+  - depends: M14.4
+  - accept: a pull request run restores the main snapshot and `gpm diff` uses it; a cache miss falls back to the baseline
+  - verify: file `.github/workflows/ci.yml`
+
 ### M7: Quality metrics and dead code
 size: L
 delivers: size/complexity metrics, treemap, unused exports, barrel analysis, instability metrics
 problem: spot maintainability risks beyond dependency structure
-exit: outline only; break into tasks when M6 is done
+exit: M7.2 first; the rest is outline, break into tasks when M14 is done
 limits: heuristic findings are labelled with assurance and limits
 detail: outline
 
 - [ ] **M7.1** Outline: deterministic metrics first, then dead-code heuristics · P2 · L
+- [ ] **M7.2** Ingest knip JSON output as findings (rule `dead-code/*`, assurance heuristic, evidence file and line); no own detector · P2 · M
 
 ### M8: Git history
 size: L
@@ -663,12 +704,15 @@ detail: outline
 
 ### M10: Framework extractors
 size: L
-delivers: NestJS module/DI/endpoint inventory, Prisma schema entities, Zod contract drift; the second real extractor triggers the extractor plugin interface
+delivers: Prisma schema entities, NestJS module graph and DSM, then API surface, CRUD ownership and endpoint-by-guard matrices, Zod contract drift; the second real extractor triggers the extractor plugin interface
 problem: relate code structure to APIs and data
-exit: outline only
+exit: outline only; schedule after M14
 detail: outline
 
-- [ ] **M10.1** Outline: NestJS endpoints and Prisma schema first; extract the plugin interface only now · P2 · L
+- [ ] **M10.1** Prisma schema extractor and entity-relationship diagram in the report; extract the plugin interface only now · P2 · M
+- [ ] **M10.2** NestJS module graph and module DSM from `@Module` decorators via the compiler API; `forwardRef` edges flagged; dynamic modules listed as unresolved · P2 · L
+- [ ] **M10.3** Outline: API surface map, module-by-table CRUD ownership matrix, endpoint-by-guard matrix · P2 · L
+- [ ] **M10.4** Outline: Zod contract drift between schema, DTO and Prisma model · P3 · L
 
 ### M11: Roadmap evidence links and write-back
 size: M
@@ -678,6 +722,20 @@ exit: outline only
 detail: outline
 
 - [ ] **M11.1** Outline: `files:`/`tests:` keys, link-rot lint, write-back design · P2 · M
+
+### M15: Agent access and annotations
+size: M
+delivers: a read-only MCP server over snapshots and findings; optional, opt-in annotations written by a model
+problem: let coding agents and humans query the graph with evidence, without a model in the default path
+exit: outline only; schedule after M9
+limits: annotations are never part of scan, diff, check or report; they only reference IDs present in the snapshot and are tagged `provenance=llm`
+detail: outline
+
+- [ ] **M15.1** Outline: MCP server tools `neighbors`, `path`, `impact`, `findings`, `diff`, each returning evidence locations · P2 · M
+- [ ] **M15.2** Outline: opt-in annotations (module summaries, plain-language finding explanations, PR narrative), cached by input hash, regenerated only for changed nodes · P3 · M
+  - depends: M15.1
+  - status: blocked
+  - blocked: waiting on OD9
 
 ### M12: Verification states and display
 size: M
@@ -716,6 +774,10 @@ detail: outline
   - blocks: M3.6
 - [x] **OD5** The baseline stores finding fingerprints and package dependencies only, no entity IDs and no timestamps; snapshots are untracked, one per commit plus `latest.json` (M6.2)
   - blocks: M6.2
-- [ ] **OD6** Licence for the repository
+- [ ] **OD6** Licence for the repository (needed before the Action is published)
+  - blocks: M14.4
 - [ ] **OD7** Trigger and plan for moving to TypeScript 7 once a stable programmatic API exists
-- [ ] **OD8** Final product name
+- [ ] **OD8** Final product name (needed before the Action is published)
+  - blocks: M14.4
+- [ ] **OD9** May tracked docs describe a model-based annotation feature as a product feature? The no-tool-traces rule is about development tooling, not product features; confirm before M15.2
+  - blocks: M15.2
