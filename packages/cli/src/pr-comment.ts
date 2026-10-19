@@ -1,18 +1,29 @@
 import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { compareToBaseline, createBaseline, isEmptyDiff, type Comparison } from '@gpm/analysis';
-import type { Snapshot } from '@gpm/model';
+import type { Finding, Snapshot } from '@gpm/model';
 import { computeDiff, loadBase, showDependency, type Base, type DiffResult } from './diff.js';
 import type { Io } from './io.js';
-import { OUT_OPTION, analyzeRepository, loadLatest } from './scan.js';
+import {
+  KNIP_OPTION,
+  OUT_OPTION,
+  analyzeRepository,
+  loadLatest,
+  readKnipFindings,
+} from './scan.js';
 
-const USAGE = 'Usage: gpm pr-comment [path] [--base-snapshot <file>] [--out dir]\n';
+const USAGE = 'Usage: gpm pr-comment [path] [--base-snapshot <file>] [--knip file] [--out dir]\n';
 const FINDING_LIMIT = 10;
 const FILE_LIMIT = 20;
 
 /** Findings of the head against what the base accepted. A base snapshot is analysed with the same config. */
-function compareFindings(root: string, base: Base, head: Snapshot): Comparison | { error: string } {
-  const headAnalysis = analyzeRepository(root, head);
+function compareFindings(
+  root: string,
+  base: Base,
+  head: Snapshot,
+  extra: readonly Finding[],
+): Comparison | { error: string } {
+  const headAnalysis = analyzeRepository(root, head, extra);
   if ('error' in headAnalysis) return headAnalysis;
   if (base.kind === 'baseline') {
     return compareToBaseline(headAnalysis.findings, head, base.baseline);
@@ -137,7 +148,7 @@ export function prCommentCommand(args: string[], io: Io): number {
     ({ positionals, values } = parseArgs({
       args,
       allowPositionals: true,
-      options: { 'base-snapshot': { type: 'string' }, ...OUT_OPTION },
+      options: { 'base-snapshot': { type: 'string' }, ...OUT_OPTION, ...KNIP_OPTION },
     }));
   } catch (error) {
     io.err(`${error instanceof Error ? error.message : 'Bad arguments'}\n${USAGE}`);
@@ -162,7 +173,21 @@ export function prCommentCommand(args: string[], io: Io): number {
     io.err(`${base.error}\n`);
     return 2;
   }
-  const comparison = compareFindings(root, base, head.snapshot);
+  if (values.knip !== undefined && base.kind === 'snapshot') {
+    io.err(
+      '--knip applies to the baseline comparison; a base snapshot has no knip result to compare with.\n',
+    );
+    return 2;
+  }
+  const knip = readKnipFindings(
+    values.knip === undefined ? undefined : resolve(io.cwd(), values.knip),
+    head.snapshot,
+  );
+  if ('error' in knip) {
+    io.err(`${knip.error}\n`);
+    return 2;
+  }
+  const comparison = compareFindings(root, base, head.snapshot, knip.findings);
   if ('error' in comparison) {
     io.err(`${comparison.error}\n`);
     return 2;

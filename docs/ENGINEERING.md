@@ -10,6 +10,7 @@ Available once M0 is done (the roadmap tracks this):
 pnpm install
 pnpm turbo run typecheck lint test build   # the full check; the quality gate for every change
 pnpm --filter @gpm/<package> test          # one package
+pnpm test:action                           # tests of the GitHub Action scripts in action/ (from M14.4)
 pnpm test:e2e                              # Playwright against a fixture roadmap (from M1.9); set GPM_E2E_CHANNEL=chrome to use an installed browser, or run `pnpm --filter @gpm/e2e exec playwright install chromium` once
 pnpm gpm roadmap lint roadmap.md           # roadmap format check (from M1)
 pnpm gpm serve                             # local UI (from M1)

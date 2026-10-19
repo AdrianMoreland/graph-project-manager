@@ -23,7 +23,7 @@ Commands:
   findings [path] [--knip file]                                  list the findings of the latest snapshot
   check [path] [--fail-on error|warning] [--json] [--knip file]  scan and fail on findings not in the baseline
   diff [path] [--base-snapshot file] [--json]                    what changed against the baseline or a saved snapshot
-  pr-comment [path] [--base-snapshot file]                       markdown impact summary on stdout (never posts)
+  pr-comment [path] [--base-snapshot file] [--knip file]                     markdown impact summary on stdout (never posts)
   baseline update [path] [--knip file]                           accept today's findings as the baseline (gpm.baseline.json)
   hook install|uninstall [path]                                  regenerate the report after every commit
   roadmap lint [file]                                            check roadmap.md (default: ./roadmap.md)

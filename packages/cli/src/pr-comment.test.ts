@@ -57,6 +57,27 @@ describe('gpm pr-comment', () => {
     expect(out).toContain('File-level impact is not available');
   });
 
+  it('counts dead-code findings from --knip against the baseline', async () => {
+    box.copy('layered');
+    await box.run(['baseline', 'update']);
+    box.write(
+      'knip.json',
+      JSON.stringify({ issues: [{ file: 'src/old.ts', files: [{ name: 'src/old.ts' }] }] }),
+    );
+    await box.run(['scan']);
+    const { code, out } = await box.run(['pr-comment', '--knip', 'knip.json']);
+    expect(code).toBe(0);
+    expect(out).toContain('dead-code/unused-file');
+    const refused = await box.run([
+      'pr-comment',
+      '--knip',
+      'knip.json',
+      '--base-snapshot',
+      '.gpm/snapshots/latest.json',
+    ]);
+    expect(refused.code).toBe(2);
+  });
+
   it('exits 2 when the base is missing', async () => {
     box.copy('layered');
     await box.run(['scan']);

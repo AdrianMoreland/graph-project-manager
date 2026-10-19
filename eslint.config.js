@@ -17,6 +17,8 @@ export default defineConfig(
   {
     // Plain Node scripts (TypeScript files already get no-undef turned off by typescript-eslint).
     files: ['**/*.mjs'],
-    languageOptions: { globals: { process: 'readonly' } },
+    languageOptions: {
+      globals: { process: 'readonly', URL: 'readonly', fetch: 'readonly', console: 'readonly' },
+    },
   },
 );

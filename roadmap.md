@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-10-19 · MVP scope reached apart from M3.5 (oracle test) · done and verified by running them: M0 to M3 (except M3.5), M5, M6, most of M1 and M2 · next: M14 (PR diff and CI action; M14.1 to M14.3 need no remote), then M7.2, M10.1, M10.2 · open: M1.9 (the CI job is written but has never run, no remote yet), M3.5, M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1, M14.1 to M14.3, most of M1 and M2 · next: M10.2 (NestJS module graph) · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -666,8 +666,11 @@ detail: full
   - verify: cmd `pnpm --filter @gpm/cli test`
 - [ ] **M14.4** Composite GitHub Action in the tool repo: install, scan, `gpm check`, post or update one pull request comment with `GITHUB_TOKEN`, upload the report as an artifact · P1 · M
   - depends: M14.3, M1.9
+  - status: blocked
+  - blocked: written and tested against a fake GitHub API, but never run on GitHub; needs the remote (OD1 resolved, remote not created), a CI run (M1.9), and the licence (OD6) and name (OD8) before it is published
   - accept: the action runs on a pull request in a real repo and the comment appears once and is updated on later pushes
   - verify: file `action/action.yml`
+  - verify: cmd `pnpm test:action`
 - [ ] **M14.5** Cache the main-branch snapshot in CI and use it as the diff base for the file-level diff · P2 · S
   - depends: M14.4
   - accept: a pull request run restores the main snapshot and `gpm diff` uses it; a cache miss falls back to the baseline
