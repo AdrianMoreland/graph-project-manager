@@ -39,7 +39,7 @@ Snapshots keep ranges and at most a short excerpt. The static report embeds a fe
 | ExternalPackage | yes | `ext:<package name>` | npm dependency, no internals |
 | Symbol, Class, Function, Method | no (reserved) | `sym:<file path>#<qualified name>` | needs type-aware extraction |
 | NestModule | yes (M10.2) | `nest:<file path>#<class name>` | a class decorated with `@Module`, with the line of the class |
-| Endpoint | yes (M10.3) | `endpoint:<file>#<class>.<handler>:<METHOD> <path>` | a route handler of a `@Controller` class: method, full path (a literal global prefix, controller path and method path; parameters as written), handler, line, and the module that lists the controller (null when none does). A computed path shows as `(computed)` and a computed prefix, `@Version` or `enableVersioning` is a limitation |
+| Endpoint | yes (M10.3) | `endpoint:<file>#<class>.<handler>:<METHOD> <path>` | a route handler of a `@Controller` class: method, full path (a literal global prefix, controller path and method path; parameters as written), handler, line, and the module that lists the controller (null when none does). `guards` lists the global (`APP_GUARD`), class and method `@UseGuards` names and `public` marks `@Public()`. A computed path shows as `(computed)` and a computed prefix, `@Version` or `enableVersioning` is a limitation |
 | Route, ApiContract | no | | M10 |
 | DbModel | yes (M10.1) | `db:<model name>` | a model declared in a Prisma schema, with its fields; the schema file is its `path` ([ADR 0006](../adr/0006-additional-extractors-and-prisma.md)) |
 | Table, Column, Index, Constraint | no | | M10 |

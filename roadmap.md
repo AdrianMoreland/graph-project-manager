@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.5, M14.1 to M14.3, most of M1 and M2 · next: M10.6 (guard view) · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.5, M10.6, M14.1 to M14.3, most of M1 and M2 · next: M10.4 (contract drift, outline) or the M10 milestone close-out · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -743,7 +743,7 @@ detail: outline
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
   - verify: cmd `pnpm --filter @gpm/report test`
   - docs: docs/architecture/graph-model.md
-- [ ] **M10.6** Endpoint-by-guard view: effective guards per endpoint (global `APP_GUARD`, class and method `@UseGuards`, `@Public()` opt-out) · P3 · S
+- [x] **M10.6** Endpoint-by-guard view: effective guards per endpoint (global `APP_GUARD`, class and method `@UseGuards`, `@Public()` opt-out) · P3 · S
   - depends: M10.3
   - accept: on a fixture, each endpoint lists its effective guards; the report shows a grid only when guard sets differ and otherwise a list of exceptions (public endpoints, endpoints with extra guards), stated as facts and not as defects
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`

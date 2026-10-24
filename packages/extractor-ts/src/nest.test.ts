@@ -31,6 +31,7 @@ describe('nest module extractor', () => {
     const entities = (await run(fixture)).entities.filter((e) => e.type === 'nest_module');
     expect(entities.map((e) => e.id)).toEqual([
       'nest:src/app.module.ts#AppModule',
+      'nest:src/auth.module.ts#AuthModule',
       'nest:src/config.module.ts#ConfigModule',
       'nest:src/core/core.module.ts#CoreModule',
       'nest:src/orders.module.ts#OrdersModule',
@@ -81,6 +82,8 @@ describe('nest module extractor', () => {
           `${e.method} ${e.path} ${e.controller}.${e.handler}:${e.line} ${e.module?.split('#')[1] ?? '-'}`,
       ),
     ).toEqual([
+      'POST /api/guarded/admin GuardedController.admin:16 -',
+      'GET /api/guarded/open GuardedController.open:12 -',
       'GET /api/health LooseController.health:6 -',
       'GET /api/orders/open OrdersController.open:8 OrdersModule',
       'PATCH /api/orders/(computed) OrdersController.update:11 OrdersModule',
@@ -90,6 +93,23 @@ describe('nest module extractor', () => {
       'GET /api/users/:id UsersController.one:9 UsersModule',
       'DELETE /api/users/:id UsersController.remove:16 UsersModule',
     ]);
+  });
+
+  it('collects global, class and method guards and the public opt-out', async () => {
+    const byHandler = new Map(
+      (await run(fixture)).entities.flatMap((e) =>
+        e.type === 'endpoint' ? [[`${e.controller}.${e.handler}`, e] as const] : [],
+      ),
+    );
+    expect(byHandler.get('GuardedController.open')).toMatchObject({
+      guards: ['JwtGuard', 'RolesGuard'],
+      public: true,
+    });
+    expect(byHandler.get('GuardedController.admin')).toMatchObject({
+      guards: ['AdminGuard', 'JwtGuard', 'RolesGuard'],
+    });
+    expect(byHandler.get('GuardedController.admin')?.public).toBeUndefined();
+    expect(byHandler.get('UsersController.list')?.guards).toEqual(['JwtGuard']);
   });
 
   it('shows a computed global prefix as a limitation and leaves the prefix out', async () => {
@@ -154,8 +174,8 @@ describe('nest module extractor', () => {
       );
     const a = await build();
     expect(snapshot.safeParse(a).success).toBe(true);
-    expect(a.entities.filter((e) => e.type === 'nest_module')).toHaveLength(5);
-    expect(a.entities.filter((e) => e.type === 'endpoint')).toHaveLength(8);
+    expect(a.entities.filter((e) => e.type === 'nest_module')).toHaveLength(6);
+    expect(a.entities.filter((e) => e.type === 'endpoint')).toHaveLength(10);
     expect((await build()).contentHash).toBe(a.contentHash);
   });
 });

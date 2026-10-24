@@ -87,6 +87,10 @@ export const endpointEntity = z.object({
   line: z.number().int().min(1),
   /** The module that lists the controller in `controllers`, or null when none does. */
   module: z.string().nullable(),
+  /** Guards that apply: global (`APP_GUARD`), on the class and on the method, sorted. Absent in older snapshots. */
+  guards: z.array(z.string()).optional(),
+  /** Marked `@Public()`, on the class or the method: the usual way to opt out of a global auth guard. */
+  public: z.boolean().optional(),
 });
 
 export const entity = z.discriminatedUnion('type', [

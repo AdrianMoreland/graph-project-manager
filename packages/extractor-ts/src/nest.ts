@@ -127,6 +127,8 @@ export const nestExtractor: Extractor = {
     const edges = new Map<string, Edge>();
     /** `file#Class` of a controller to the module that lists it. */
     const moduleOfController = new Map<string, string>();
+    /** Guards registered for the whole app: `{ provide: APP_GUARD, useClass: X }` in any module. */
+    const globalGuards = new Set<string>();
     const endpoints: EndpointEntity[] = [];
     const limitations: Limitation[] = [];
 
@@ -239,6 +241,7 @@ export const nestExtractor: Extractor = {
             const from = decorator ? entityOf(node) : undefined;
             if (decorator && from) {
               readControllers(decorator, from);
+              readGlobalGuards(decorator);
               readImports(decorator, from);
             }
             readController(node);
@@ -267,6 +270,45 @@ export const nestExtractor: Extractor = {
           }
         };
 
+        /** `providers: [{ provide: APP_GUARD, useClass: X }]`: a guard that runs for every endpoint. */
+        const readGlobalGuards = (decorator: ts.CallExpression) => {
+          const options = decorator.arguments[0];
+          if (!options || !ts.isObjectLiteralExpression(options)) return;
+          for (const prop of options.properties) {
+            if (
+              !ts.isPropertyAssignment(prop) ||
+              prop.name.getText(sf) !== 'providers' ||
+              !ts.isArrayLiteralExpression(prop.initializer)
+            ) {
+              continue;
+            }
+            for (const item of prop.initializer.elements) {
+              if (!ts.isObjectLiteralExpression(item)) continue;
+              const field = (name: string) =>
+                item.properties.find(
+                  (p): p is ts.PropertyAssignment =>
+                    ts.isPropertyAssignment(p) && p.name.getText(sf) === name,
+                )?.initializer;
+              const provide = field('provide');
+              const use = field('useClass') ?? field('useExisting');
+              if (provide && ts.isIdentifier(provide) && provide.text === 'APP_GUARD') {
+                if (use && ts.isIdentifier(use)) globalGuards.add(use.text);
+                else unread(item, 'global guard is not a class reference; not read');
+              }
+            }
+          }
+        };
+
+        /** `@UseGuards(A, B)` names and whether `@Public()` is present. */
+        const guardsOf = (decorators: { name: string; call: ts.CallExpression }[]) => ({
+          guards: decorators
+            .filter((d) => d.name === 'UseGuards')
+            .flatMap((d) =>
+              d.call.arguments.map((a) => (ts.isIdentifier(a) ? a.text : a.getText(sf))),
+            ),
+          isPublic: decorators.some((d) => d.name === 'Public'),
+        });
+
         /** A `@Controller` class: one endpoint per route decorator on its methods. */
         const readController = (cls: ts.ClassDeclaration) => {
           const controller = callDecorators(cls).find((d) => d.name === 'Controller');
@@ -283,6 +325,7 @@ export const nestExtractor: Extractor = {
             );
             arg = pathProp?.initializer;
           }
+          const onClass = guardsOf(callDecorators(cls));
           let controllerPaths = literalPaths(arg);
           if (!controllerPaths) {
             unread(controller.call, 'controller path is computed; endpoints show (computed)');
@@ -291,6 +334,7 @@ export const nestExtractor: Extractor = {
           for (const member of cls.members) {
             if (!ts.isMethodDeclaration(member) || !ts.isIdentifier(member.name)) continue;
             const decorators = callDecorators(member);
+            const onMethod = guardsOf(decorators);
             for (const v of decorators.filter((d) => d.name === 'Version')) {
               unread(v.call, 'endpoint is versioned; its path does not include the version');
             }
@@ -315,6 +359,8 @@ export const nestExtractor: Extractor = {
                     file,
                     line: lineOf(member.name),
                     module: null,
+                    guards: [...onClass.guards, ...onMethod.guards],
+                    ...(onClass.isPublic || onMethod.isPublic ? { public: true } : {}),
                   });
                 }
               }
@@ -416,7 +462,11 @@ export const nestExtractor: Extractor = {
     const found: Entity[] = [...entities.values()];
     for (const e of endpoints) {
       const module = moduleOfController.get(`${e.file}#${e.controller}`) ?? null;
-      found.push({ ...e, module });
+      found.push({
+        ...e,
+        module,
+        guards: [...new Set([...globalGuards, ...(e.guards ?? [])])].sort(),
+      });
     }
     return {
       entities: found.sort((a, b) => cmp(a.id, b.id)),
