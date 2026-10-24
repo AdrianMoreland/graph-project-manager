@@ -28,7 +28,7 @@ function project(files: Record<string, string>): string {
 
 describe('nest module extractor', () => {
   it('finds every @Module class with its line', async () => {
-    const { entities } = await run(fixture);
+    const entities = (await run(fixture)).entities.filter((e) => e.type === 'nest_module');
     expect(entities.map((e) => e.id)).toEqual([
       'nest:src/app.module.ts#AppModule',
       'nest:src/config.module.ts#ConfigModule',
@@ -50,9 +50,9 @@ describe('nest module extractor', () => {
       'AppModule->CoreModule static @13',
       'AppModule->OrdersModule forwardRef @16',
       'AppModule->UsersModule static @12',
-      'OrdersModule->CoreModule static @5',
-      'OrdersModule->UsersModule forwardRef @5',
-      'UsersModule->OrdersModule forwardRef @4',
+      'OrdersModule->CoreModule static @6',
+      'OrdersModule->UsersModule forwardRef @6',
+      'UsersModule->OrdersModule forwardRef @5',
     ]);
     expect(edges[0]).toMatchObject({
       type: 'imports_module',
@@ -68,7 +68,40 @@ describe('nest module extractor', () => {
       'src/app.module.ts:14 dynamic module ConfigModule.forRoot()',
       'src/app.module.ts:15 module import does not resolve to a class; not read',
       'src/app.module.ts:17 module import is not a class reference; not read',
+      'src/orders.controller.ts:10 route path is computed; the endpoint shows (computed)',
+      'src/users.controller.ts:14 endpoint is versioned; its path does not include the version',
     ]);
+  });
+
+  it('reads every route with its full path, handler, line and the module that lists the controller', async () => {
+    const endpoints = (await run(fixture)).entities.filter((e) => e.type === 'endpoint');
+    expect(
+      endpoints.map(
+        (e) =>
+          `${e.method} ${e.path} ${e.controller}.${e.handler}:${e.line} ${e.module?.split('#')[1] ?? '-'}`,
+      ),
+    ).toEqual([
+      'GET /api/health LooseController.health:6 -',
+      'GET /api/orders/open OrdersController.open:8 OrdersModule',
+      'PATCH /api/orders/(computed) OrdersController.update:11 OrdersModule',
+      'POST /api/users/create UsersController.create:12 UsersModule',
+      'POST /api/users/register UsersController.create:12 UsersModule',
+      'GET /api/users UsersController.list:6 UsersModule',
+      'GET /api/users/:id UsersController.one:9 UsersModule',
+      'DELETE /api/users/:id UsersController.remove:16 UsersModule',
+    ]);
+  });
+
+  it('shows a computed global prefix as a limitation and leaves the prefix out', async () => {
+    const dir = project({
+      'src/main.ts':
+        'declare const p: string;\nconst app = { setGlobalPrefix(_: string) {} };\napp.setGlobalPrefix(p);\n',
+      'src/a.controller.ts':
+        "import { Controller, Get } from '@nestjs/common';\n@Controller('a')\nexport class A {\n  @Get('x')\n  x() {}\n}\n",
+    });
+    const out = await run(dir);
+    expect(out.entities.map((e) => e.type === 'endpoint' && e.path)).toEqual(['/a/x']);
+    expect(out.limitations).toMatchObject([{ file: 'src/main.ts', line: 3 }]);
   });
 
   it('is empty without @Module and leaves out excluded paths', async () => {
@@ -122,6 +155,7 @@ describe('nest module extractor', () => {
     const a = await build();
     expect(snapshot.safeParse(a).success).toBe(true);
     expect(a.entities.filter((e) => e.type === 'nest_module')).toHaveLength(5);
+    expect(a.entities.filter((e) => e.type === 'endpoint')).toHaveLength(8);
     expect((await build()).contentHash).toBe(a.contentHash);
   });
 });

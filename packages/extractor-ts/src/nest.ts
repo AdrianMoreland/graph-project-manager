@@ -2,9 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import {
+  endpointId,
   nestModuleId,
   repoPath,
   type Edge,
+  type EndpointEntity,
   type Entity,
   type Limitation,
   type NestModuleEntity,
@@ -34,6 +36,50 @@ function moduleDecorator(node: ts.ClassDeclaration): ts.CallExpression | undefin
   }
   return undefined;
 }
+
+const ROUTE_METHODS = new Map([
+  ['Get', 'GET'],
+  ['Post', 'POST'],
+  ['Put', 'PUT'],
+  ['Patch', 'PATCH'],
+  ['Delete', 'DELETE'],
+  ['Head', 'HEAD'],
+  ['Options', 'OPTIONS'],
+  ['All', 'ALL'],
+]);
+const COMPUTED = '(computed)';
+
+/** Decorators written as calls, `@Name(...)`, by name. */
+function callDecorators(node: ts.Node): { name: string; call: ts.CallExpression }[] {
+  if (!ts.canHaveDecorators(node)) return [];
+  const out: { name: string; call: ts.CallExpression }[] = [];
+  for (const d of ts.getDecorators(node) ?? []) {
+    const e = d.expression;
+    if (ts.isCallExpression(e) && ts.isIdentifier(e.expression)) {
+      out.push({ name: e.expression.text, call: e });
+    }
+  }
+  return out;
+}
+
+/** The paths a route or controller decorator names: none, one string, or a list of strings. Undefined when computed. */
+function literalPaths(arg: ts.Expression | undefined): string[] | undefined {
+  if (!arg) return [''];
+  if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) return [arg.text];
+  if (ts.isArrayLiteralExpression(arg)) {
+    const texts = arg.elements.map((e) =>
+      ts.isStringLiteral(e) || ts.isNoSubstitutionTemplateLiteral(e) ? e.text : undefined,
+    );
+    return texts.every((t) => t !== undefined) ? (texts as string[]) : undefined;
+  }
+  return undefined;
+}
+
+const joinPath = (...parts: string[]) =>
+  `/${parts
+    .map((p) => p.replace(/^\/+|\/+$/g, ''))
+    .filter((p) => p !== '')
+    .join('/')}`;
 
 /** The nearest `tsconfig.json` at or above the file, so path aliases of each app resolve. */
 function nearestConfig(root: string, file: string): string | undefined {
@@ -79,10 +125,16 @@ export const nestExtractor: Extractor = {
     const fileSet = new Set(files);
     const entities = new Map<string, NestModuleEntity>();
     const edges = new Map<string, Edge>();
+    /** `file#Class` of a controller to the module that lists it. */
+    const moduleOfController = new Map<string, string>();
+    const endpoints: EndpointEntity[] = [];
     const limitations: Limitation[] = [];
 
-    // Files that mention `@Module(` are the only ones that can declare a module.
+    // Files that mention `@Module(` or `@Controller(` are the only ones that can declare either.
+    // Every file is also checked for the global route prefix (`setGlobalPrefix('api')`).
     const candidates = new Map<string, string[]>();
+    let globalPrefix = '';
+    let prefixSeen = false;
     for (const file of files) {
       let text: string;
       try {
@@ -90,7 +142,31 @@ export const nestExtractor: Extractor = {
       } catch {
         continue; // already reported by the import extractor
       }
-      if (!text.includes('@Module(')) continue;
+      const prefixCall = /\.setGlobalPrefix\(\s*(?:(['"`])([^'"`$]*)\1)?/.exec(text);
+      if (prefixCall) {
+        const line = text.slice(0, prefixCall.index).split('\n').length;
+        if (prefixCall[2] !== undefined && !prefixSeen) {
+          globalPrefix = prefixCall[2];
+          prefixSeen = true;
+        } else if (prefixCall[2] === undefined) {
+          limitations.push({
+            stage: 'resolve',
+            reason: 'global route prefix is computed; endpoint paths are shown without it',
+            file,
+            line,
+          });
+        }
+      }
+      const versioning = /\.enableVersioning\(/.exec(text);
+      if (versioning) {
+        limitations.push({
+          stage: 'resolve',
+          reason: 'API versioning is enabled; endpoint paths do not include the version',
+          file,
+          line: text.slice(0, versioning.index).split('\n').length,
+        });
+      }
+      if (!text.includes('@Module(') && !text.includes('@Controller(')) continue;
       const key = nearestConfig(root, file) ?? '';
       candidates.set(key, [...(candidates.get(key) ?? []), file]);
     }
@@ -161,9 +237,89 @@ export const nestExtractor: Extractor = {
           if (ts.isClassDeclaration(node)) {
             const decorator = moduleDecorator(node);
             const from = decorator ? entityOf(node) : undefined;
-            if (decorator && from) readImports(decorator, from);
+            if (decorator && from) {
+              readControllers(decorator, from);
+              readImports(decorator, from);
+            }
+            readController(node);
           }
           ts.forEachChild(node, visit);
+        };
+
+        const lineOf = (node: ts.Node) =>
+          sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1;
+
+        /** `controllers: [A, B]` of a module: which module each controller belongs to. */
+        const readControllers = (decorator: ts.CallExpression, from: NestModuleEntity) => {
+          const options = decorator.arguments[0];
+          if (!options || !ts.isObjectLiteralExpression(options)) return;
+          const prop = options.properties.find(
+            (p): p is ts.PropertyAssignment =>
+              ts.isPropertyAssignment(p) && p.name.getText(sf) === 'controllers',
+          );
+          if (!prop || !ts.isArrayLiteralExpression(prop.initializer)) return;
+          for (const item of prop.initializer.elements) {
+            const cls = ts.isIdentifier(item) ? classOf(item) : undefined;
+            const target = cls ? repoFile(cls.getSourceFile()) : undefined;
+            if (!cls || !target) continue;
+            const id = `${target}#${cls.name?.text ?? ''}`;
+            if (!moduleOfController.has(id)) moduleOfController.set(id, from.id);
+          }
+        };
+
+        /** A `@Controller` class: one endpoint per route decorator on its methods. */
+        const readController = (cls: ts.ClassDeclaration) => {
+          const controller = callDecorators(cls).find((d) => d.name === 'Controller');
+          if (!controller || !cls.name) return;
+          let arg = controller.call.arguments[0];
+          if (arg && ts.isObjectLiteralExpression(arg)) {
+            const names = arg.properties.map((p) => p.name?.getText(sf));
+            if (names.includes('version') || names.includes('host')) {
+              unread(arg, 'controller declares a version or host; the endpoint paths ignore it');
+            }
+            const pathProp = arg.properties.find(
+              (p): p is ts.PropertyAssignment =>
+                ts.isPropertyAssignment(p) && p.name.getText(sf) === 'path',
+            );
+            arg = pathProp?.initializer;
+          }
+          let controllerPaths = literalPaths(arg);
+          if (!controllerPaths) {
+            unread(controller.call, 'controller path is computed; endpoints show (computed)');
+            controllerPaths = [COMPUTED];
+          }
+          for (const member of cls.members) {
+            if (!ts.isMethodDeclaration(member) || !ts.isIdentifier(member.name)) continue;
+            const decorators = callDecorators(member);
+            for (const v of decorators.filter((d) => d.name === 'Version')) {
+              unread(v.call, 'endpoint is versioned; its path does not include the version');
+            }
+            for (const route of decorators) {
+              const method = ROUTE_METHODS.get(route.name);
+              if (!method) continue;
+              let methodPaths = literalPaths(route.call.arguments[0]);
+              if (!methodPaths) {
+                unread(route.call, 'route path is computed; the endpoint shows (computed)');
+                methodPaths = [COMPUTED];
+              }
+              for (const cp of controllerPaths) {
+                for (const mp of methodPaths) {
+                  const path = joinPath(globalPrefix, cp, mp);
+                  endpoints.push({
+                    type: 'endpoint',
+                    id: endpointId(file, cls.name.text, member.name.text, method, path),
+                    method,
+                    path,
+                    controller: cls.name.text,
+                    handler: member.name.text,
+                    file,
+                    line: lineOf(member.name),
+                    module: null,
+                  });
+                }
+              }
+            }
+          }
         };
 
         const readImports = (decorator: ts.CallExpression, from: NestModuleEntity) => {
@@ -257,8 +413,13 @@ export const nestExtractor: Extractor = {
       }
     }
 
+    const found: Entity[] = [...entities.values()];
+    for (const e of endpoints) {
+      const module = moduleOfController.get(`${e.file}#${e.controller}`) ?? null;
+      found.push({ ...e, module });
+    }
     return {
-      entities: [...entities.values()].sort((a, b) => cmp(a.id, b.id)) satisfies Entity[],
+      entities: found.sort((a, b) => cmp(a.id, b.id)),
       edges: [...edges.values()].sort((a, b) => cmp(a.id, b.id)),
       limitations: limitations.sort(
         (a, b) =>

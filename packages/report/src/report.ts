@@ -8,6 +8,7 @@ import {
 } from '@gpm/analysis';
 import type { Boundaries, Finding, Limitation, Snapshot } from '@gpm/model';
 import { dataModelHtml, dataModelOf } from './datamodel.js';
+import { endpointsHtml } from './endpoints.js';
 import { renderDiagram, type DiagramSpec } from './diagram.js';
 import { excerptKey, type Excerpt } from './excerpt.js';
 import { esc } from './html.js';
@@ -290,6 +291,7 @@ export function renderReport(input: ReportInput): string {
   const c = s.coverage;
   const dataModel = dataModelHtml(dataModelOf(s));
   const modules = modulesHtml(s);
+  const api = endpointsHtml(s);
 
   const head = `<!doctype html>
 <html lang="en">
@@ -324,10 +326,11 @@ export function renderReport(input: ReportInput): string {
   return `${head}
 <body>
 <main>
+<input type="checkbox" class="dark-mode" id="dark-mode"><label class="dark-toggle" for="dark-mode"><span class="to-dark">Dark mode</span><span class="to-light">Light mode</span></label>
 <p class="eyebrow">Architecture report</p>
 <h1>${esc(s.repository.name)}</h1>
 <p class="meta">revision ${esc(s.revision.commit.slice(0, 7))}${s.revision.dirty ? ' + uncommitted changes' : ''} · scanned ${esc(s.createdAt)} · TypeScript ${esc(s.tool.typescript)}</p>
-<nav class="jump" aria-label="Sections"><a href="#findings">Findings</a><a href="#baseline">Baseline</a><a href="#rules">Rules</a><a href="#packages">Package graph</a><a href="#matrix">Matrix</a>${modules ? '<a href="#modules">Modules</a>' : ''}${dataModel ? '<a href="#models">Data model</a>' : ''}<a href="#coverage">Coverage</a></nav>
+<nav class="jump" aria-label="Sections"><a href="#findings">Findings</a><a href="#baseline">Baseline</a><a href="#rules">Rules</a><a href="#packages">Package graph</a><a href="#matrix">Matrix</a>${modules ? '<a href="#modules">Modules</a>' : ''}${api ? '<a href="#api">API surface</a>' : ''}${dataModel ? '<a href="#models">Data model</a>' : ''}<a href="#coverage">Coverage</a></nav>
 <div class="cards">
 <div class="card"><div class="n">${errors + warnings === 0 ? '0' : `${errors} / ${warnings}`}</div><div class="l">${errors + warnings === 0 ? 'Findings' : 'Errors / warnings'}</div></div>
 <div class="card"><div class="n">${packages.length}</div><div class="l">Packages · ${files.length} source files</div></div>
@@ -360,6 +363,12 @@ ${
 `
     : ''
 }${
+    api
+      ? `${api}
+
+`
+      : ''
+  }${
     dataModel
       ? `${dataModel}
 

@@ -60,10 +60,17 @@ pre.src span i { font-style: normal; color: ${COLOR.soft}; display: inline-block
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid ${COLOR.rule}; vertical-align: top; }
 th { font: 500 11px ${MONO}; letter-spacing: 0.1em; text-transform: uppercase; color: ${COLOR.muted}; }
+html { background: ${COLOR.paper}; }
+.dark-mode { position: absolute; opacity: 0; pointer-events: none; }
+.dark-toggle { float: right; font: 500 11px ${MONO}; letter-spacing: 0.1em; text-transform: uppercase; background: ${COLOR.white}; color: ${COLOR.ink}; border: 1px solid ${COLOR.ruleSolid}; border-radius: 6px; padding: 5px 10px; cursor: pointer; user-select: none; }
+.dark-mode:focus-visible + .dark-toggle { outline: 2px solid ${COLOR.link}; outline-offset: 2px; }
+.dark-mode:checked + .dark-toggle .to-dark, .dark-mode:not(:checked) + .dark-toggle .to-light { display: none; }
+html:has(.dark-mode:checked) { filter: invert(0.92) hue-rotate(180deg); }
+.verb { font: 600 11px ${MONO}; letter-spacing: 0.04em; }
 input.root-links:not(:checked) ~ .diagram .root-link { display: none; }
 .root-switch { margin: 8px 0; font-size: 13px; cursor: pointer; }
 details > summary { cursor: pointer; font-weight: 500; }
 footer { margin-top: 56px; padding-top: 12px; border-top: 1px solid ${COLOR.rule}; color: ${COLOR.muted}; font: 400 12px ${MONO}; }
 @media (max-width: 640px) { .cards { grid-template-columns: 1fr; } h1 { font-size: 1.9rem; } }
-@media print { body { background: #fff; } .diagram { break-inside: avoid; } .finding { break-inside: avoid; } }
+@media print { html { filter: none !important; } .dark-toggle { display: none; } body { background: #fff; } .diagram { break-inside: avoid; } .finding { break-inside: avoid; } }
 `;

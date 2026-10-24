@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1, M10.2, M14.1 to M14.3, most of M1 and M2 · next: M10.3 (API surface and ownership matrices, grill first) · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M14.1 to M14.3, most of M1 and M2 · next: M10.5 (CRUD matrix), then M10.6 (guard view) · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -730,8 +730,24 @@ detail: outline
   - verify: cmd `pnpm --filter @gpm/report test`
   - verify: cmd `pnpm --filter @gpm/cli test`
   - docs: docs/architecture/graph-model.md
-- [ ] **M10.3** Outline: API surface map, module-by-table CRUD ownership matrix, endpoint-by-guard matrix · P2 · L
+- [x] **M10.3** API surface map: endpoints from `@Controller` and route decorators with full path, handler, line and effective guards, grouped by module · P2 · M
+  - depends: M10.2
+  - accept: on a fixture, every route-decorated method is an `endpoint` entity with HTTP method, path (global prefix read from a literal `setGlobalPrefix`, controller path and method path joined, params as written), handler name, source line and its module; a computed prefix or `@Version` is a limitation; the report gets a collapsed table grouped by module and controller with a count per module
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+  - verify: cmd `pnpm --filter @gpm/report test`
+  - docs: docs/architecture/graph-model.md
 - [ ] **M10.4** Outline: Zod contract drift between schema, DTO and Prisma model · P3 · L
+- [ ] **M10.5** Module-by-table CRUD matrix: `db.<model>.<op>` calls attributed to the module whose directory holds the file · P2 · M
+  - depends: M10.3
+  - accept: on a fixture, each Prisma call becomes a module-to-`db_model` edge with C, R, U or D (`upsert` is C and U) and source evidence, marked inferred and heuristic; raw SQL is a limitation, not an access; the report gets a matrix (rows by module layer, columns by how many modules touch the table) and a note listing tables written by more than one module
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+  - verify: cmd `pnpm --filter @gpm/report test`
+  - docs: docs/architecture/graph-model.md
+- [ ] **M10.6** Endpoint-by-guard view: effective guards per endpoint (global `APP_GUARD`, class and method `@UseGuards`, `@Public()` opt-out) · P3 · S
+  - depends: M10.3
+  - accept: on a fixture, each endpoint lists its effective guards; the report shows a grid only when guard sets differ and otherwise a list of exceptions (public endpoints, endpoints with extra guards), stated as facts and not as defects
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+  - verify: cmd `pnpm --filter @gpm/report test`
 
 ### M11: Roadmap evidence links and write-back
 size: M

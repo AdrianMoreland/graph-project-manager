@@ -72,12 +72,30 @@ export const nestModuleEntity = z.object({
   line: z.number().int().min(1),
 });
 
+/** A route handler of a NestJS controller (`endpoint:` + file + `#` + class + `.` + handler + `:` + method + path). */
+export const endpointEntity = z.object({
+  type: z.literal('endpoint'),
+  id: z.string().regex(/^endpoint:/),
+  /** `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, `OPTIONS` or `ALL`. */
+  method: z.string().min(1),
+  /** Global prefix, controller path and method path joined; parameters as written (`:id`). */
+  path: z.string().min(1),
+  controller: z.string().min(1),
+  handler: z.string().min(1),
+  file: repoPath,
+  /** 1-based line of the handler. */
+  line: z.number().int().min(1),
+  /** The module that lists the controller in `controllers`, or null when none does. */
+  module: z.string().nullable(),
+});
+
 export const entity = z.discriminatedUnion('type', [
   packageEntity,
   fileEntity,
   externalEntity,
   dbModelEntity,
   nestModuleEntity,
+  endpointEntity,
 ]);
 
 export const importKind = z.enum(['static', 'reexport', 'dynamic', 'require']);
@@ -153,6 +171,7 @@ export type ExternalEntity = z.infer<typeof externalEntity>;
 export type DbField = z.infer<typeof dbField>;
 export type DbModelEntity = z.infer<typeof dbModelEntity>;
 export type NestModuleEntity = z.infer<typeof nestModuleEntity>;
+export type EndpointEntity = z.infer<typeof endpointEntity>;
 export type Entity = z.infer<typeof entity>;
 export type ImportKind = z.infer<typeof importKind>;
 export type Edge = z.infer<typeof edge>;
@@ -164,6 +183,13 @@ export const packageId = (name: string) => `pkg:${name}`;
 export const fileId = (path: string) => `file:${path}`;
 export const externalId = (name: string) => `ext:${name}`;
 export const dbModelId = (name: string) => `db:${name}`;
+export const endpointId = (
+  file: string,
+  controller: string,
+  handler: string,
+  method: string,
+  path: string,
+) => `endpoint:${file}#${controller}.${handler}:${method} ${path}`;
 export const nestModuleId = (path: string, name: string) => `nest:${path}#${name}`;
 
 /** Stable JSON: object keys sorted, so equal data hashes equally. */
