@@ -1,0 +1,5 @@
+{
+  "name": "crud-app",
+  "private": true,
+  "dependencies": { "@nestjs/common": "*" }
+}

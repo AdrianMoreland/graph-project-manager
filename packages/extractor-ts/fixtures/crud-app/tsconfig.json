@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "experimentalDecorators": true, "module": "ESNext", "moduleResolution": "Bundler", "target": "ES2022" },
+  "include": ["src"]
+}

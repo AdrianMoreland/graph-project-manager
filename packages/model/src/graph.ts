@@ -106,8 +106,9 @@ export const edge = z.object({
    * `imports`: file to file, package or external. `depends_on`: package to package or external,
    * derived from imports. `relates_to`: database model to the model it references (foreign-key side).
    * `imports_module`: NestJS module to a module listed in its `imports`.
+   * `accesses`: NestJS module to the database model its code reads or writes (heuristic).
    */
-  type: z.enum(['imports', 'depends_on', 'relates_to', 'imports_module']),
+  type: z.enum(['imports', 'depends_on', 'relates_to', 'imports_module', 'accesses']),
   from: z.string().min(1),
   to: z.string().min(1),
   origin,
@@ -126,6 +127,8 @@ export const edge = z.object({
     optional: z.boolean().optional(),
     /** `imports_module` only: written as `forwardRef(() => X)`, a deliberate circular reference. */
     forwardRef: z.boolean().optional(),
+    /** `accesses` only: C create, R read, U update, D delete (`upsert` is C and U), sorted. */
+    ops: z.array(z.enum(['C', 'R', 'U', 'D'])).optional(),
     /** `imports_module` only: a dynamic module (`X.forRoot(...)`); what it adds at run time is not seen. */
     dynamic: z.boolean().optional(),
   }),

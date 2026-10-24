@@ -5,6 +5,8 @@ export interface ExtractorContext {
   root: string;
   /** Path prefixes from `gpm.config.json` to leave out. */
   exclude: readonly string[];
+  /** Entities found so far (the import graph and earlier extractors), for extractors that build on them. */
+  known?: readonly Entity[];
 }
 
 /** What an additional extractor adds to the TypeScript import graph. */
@@ -35,7 +37,7 @@ export async function withExtractors(
   const edges = [...base.edges];
   const limitations = [...base.limitations];
   for (const extractor of extractors) {
-    const added = await extractor.extract(context);
+    const added = await extractor.extract({ ...context, known: entities });
     entities.push(...added.entities);
     edges.push(...added.edges);
     limitations.push(...added.limitations);

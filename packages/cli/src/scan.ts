@@ -7,6 +7,7 @@ import {
   extract,
   nestExtractor,
   prismaExtractor,
+  prismaUsageExtractor,
   readSnapshot,
   withExtractors,
   writeSnapshot,
@@ -129,10 +130,14 @@ export async function performScan(
 
   const started = Date.now();
   const base = await extract({ root, exclude: config.exclude });
-  const extraction = await withExtractors(base, [prismaExtractor, nestExtractor], {
-    root,
-    exclude: config.exclude,
-  });
+  const extraction = await withExtractors(
+    base,
+    [prismaExtractor, nestExtractor, prismaUsageExtractor],
+    {
+      root,
+      exclude: config.exclude,
+    },
+  );
   const revision = await readRevision(root);
   const snapshot = createSnapshot(extraction, {
     commit: revision.commit,

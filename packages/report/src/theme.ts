@@ -66,6 +66,13 @@ html { background: ${COLOR.paper}; }
 .dark-mode:focus-visible + .dark-toggle { outline: 2px solid ${COLOR.link}; outline-offset: 2px; }
 .dark-mode:checked + .dark-toggle .to-dark, .dark-mode:not(:checked) + .dark-toggle .to-light { display: none; }
 html:has(.dark-mode:checked) { filter: invert(0.92) hue-rotate(180deg); }
+.crud-wrap { padding: 8px; }
+.crud { width: auto; border-collapse: collapse; font: 500 11px ${MONO}; }
+.crud th, .crud td { border: 1px solid ${COLOR.rule}; padding: 3px 6px; text-align: center; }
+.crud th[scope=row] { text-align: left; white-space: nowrap; font: 500 12px ${SANS}; text-transform: none; letter-spacing: 0; color: ${COLOR.ink}; }
+.crud th.col { writing-mode: vertical-rl; white-space: nowrap; text-align: left; vertical-align: bottom; padding: 6px 3px; }
+.crud td.r { background: rgba(45,49,66,0.08); }
+.crud td.w { background: rgba(235,108,54,0.24); }
 .verb { font: 600 11px ${MONO}; letter-spacing: 0.04em; }
 input.root-links:not(:checked) ~ .diagram .root-link { display: none; }
 .root-switch { margin: 8px 0; font-size: 13px; cursor: pointer; }
