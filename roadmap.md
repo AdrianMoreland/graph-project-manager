@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1, M14.1 to M14.3, most of M1 and M2 · next: M10.2 (NestJS module graph) · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1, M10.2, M14.1 to M14.3, most of M1 and M2 · next: M10.3 (API surface and ownership matrices, grill first) · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -723,7 +723,13 @@ detail: outline
   - verify: cmd `pnpm --filter @gpm/report test`
   - verify: cmd `pnpm --filter @gpm/cli test`
   - docs: docs/adr/0006-additional-extractors-and-prisma.md
-- [ ] **M10.2** NestJS module graph and module DSM from `@Module` decorators via the compiler API; `forwardRef` edges flagged; dynamic modules listed as unresolved · P2 · L
+- [x] **M10.2** NestJS module graph and module DSM from `@Module` decorators via the compiler API; `forwardRef` edges flagged; dynamic modules listed as unresolved · P2 · L
+  - depends: M10.1
+  - accept: on a fixture, every `@Module` class is an entity and every module in an `imports` list is an `imports_module` edge with its source line, resolved through the type checker (re-exports and tsconfig path aliases included); `forwardRef(() => X)` edges are flagged, `X.forRoot()` imports are flagged dynamic and listed as limitations, anything else in `imports` is a limitation; the report gets a module graph, a module matrix and a table of flagged imports
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+  - verify: cmd `pnpm --filter @gpm/report test`
+  - verify: cmd `pnpm --filter @gpm/cli test`
+  - docs: docs/architecture/graph-model.md
 - [ ] **M10.3** Outline: API surface map, module-by-table CRUD ownership matrix, endpoint-by-guard matrix · P2 · L
 - [ ] **M10.4** Outline: Zod contract drift between schema, DTO and Prisma model · P3 · L
 

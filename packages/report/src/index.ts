@@ -14,3 +14,4 @@ export type { DiagramLink, DiagramNode, DiagramSpec, Layout } from './diagram.js
 export { renderMatrix, rampOpacity } from './matrix.js';
 export { MODEL_BUDGET, dataModelHtml, dataModelOf, modelDiagramSpec } from './datamodel.js';
 export type { DataModel } from './datamodel.js';
+export { MODULE_BUDGET, moduleDiagramSpec, modulesHtml, visibleModules } from './modules.js';

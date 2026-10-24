@@ -104,6 +104,34 @@ export function analyzePackages(snapshot: Snapshot): PackageGraph {
   return build(rawNodes, rawLinks);
 }
 
+/**
+ * NestJS modules and the `imports` between them in the same shape as the package graph, so the
+ * layering, the cycle (back) marking and the matrix are shared. A module that imports another sits
+ * above it; a `forwardRef` loop shows as the one link against the layer order.
+ */
+export function analyzeModules(snapshot: Snapshot): PackageGraph {
+  const modules = snapshot.entities.filter((e) => e.type === 'nest_module');
+  const ids = new Set(modules.map((m) => m.id));
+  const rawNodes: RawNode[] = modules.map((m) => ({
+    id: m.id,
+    name: m.name,
+    dir: m.path,
+    files: 0,
+    externals: 0,
+  }));
+  const merged = new Map<string, RawLink>();
+  for (const e of snapshot.edges) {
+    if (e.type !== 'imports_module' || e.from === e.to || !ids.has(e.from) || !ids.has(e.to))
+      continue;
+    const key = linkKey(e.from, e.to);
+    const link = merged.get(key) ?? { from: e.from, to: e.to, imports: 0, typeOnly: false };
+    link.imports += e.evidence.length || 1;
+    merged.set(key, link);
+  }
+  const rawLinks = [...merged.values()];
+  return build(rawNodes, rawLinks);
+}
+
 export const OTHERS_ID = 'pkg:+others';
 
 /**

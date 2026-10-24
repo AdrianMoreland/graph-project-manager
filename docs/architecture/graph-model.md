@@ -38,6 +38,7 @@ Snapshots keep ranges and at most a short excerpt. The static report embeds a fe
 | File | yes | `file:<repo-relative path>` | language, size, project (tsconfig) membership |
 | ExternalPackage | yes | `ext:<package name>` | npm dependency, no internals |
 | Symbol, Class, Function, Method | no (reserved) | `sym:<file path>#<qualified name>` | needs type-aware extraction |
+| NestModule | yes (M10.2) | `nest:<file path>#<class name>` | a class decorated with `@Module`, with the line of the class |
 | Route, Endpoint, ApiContract | no | | M10 |
 | DbModel | yes (M10.1) | `db:<model name>` | a model declared in a Prisma schema, with its fields; the schema file is its `path` ([ADR 0006](../adr/0006-additional-extractors-and-prisma.md)) |
 | Table, Column, Index, Constraint | no | | M10 |
@@ -58,6 +59,7 @@ ID rules: POSIX separators, no leading `./`, case preserved, Unicode NFC. IDs ar
 | `depends_on` (declared) | Package→Package or Package→ExternalPackage | yes | declared | package.json | `dev`, `peer`, `prod` kind |
 | `depends_on` (derived) | Package→Package | yes | inferred | aggregate of `imports` | count + sample evidence; compared with declared one for drift (V1) |
 | `relates_to` | DbModel→DbModel | yes (M10.1) | declared | Prisma schema | from the model holding the foreign key to the model it references; attributes: `field`, `cardinality` (`many-to-one`, `one-to-one`, `many-to-many`), `optional`; implicit many-to-many is one edge from the model that sorts first |
+| `imports_module` | NestModule→NestModule | yes (M10.2) | inferred | TS compiler API, type checker | from a module to each module in its `imports` list; attributes: `forwardRef` (written as `forwardRef(() => X)`), `dynamic` (`X.forRoot(...)`: the base module is drawn, what the call adds at run time is a limitation); modules outside the repository are not drawn |
 | `exposes` | Package→File | M5 | declared | package.json `exports`/`main` or config `public-api` | defines public API for deep-import rule |
 | `violates` | Finding→Entity | M3 | inferred | detector | |
 | `supported_by` | Finding→Evidence | M3 | n/a | detector | embedded, not an edge in storage |

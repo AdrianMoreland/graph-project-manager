@@ -22,6 +22,7 @@ export function renderMatrix(
   matrix: PackageMatrix,
   slug: string,
   flagged: ReadonlySet<string> = new Set(),
+  noun = 'package',
 ): string {
   const n = matrix.order.length;
   const s = esc(slug);
@@ -33,8 +34,8 @@ export function renderMatrix(
 
   const out: string[] = [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-labelledby="${s}-title ${s}-desc">`,
-    `<title id="${s}-title">Package dependency matrix</title>`,
-    `<desc id="${s}-desc">Matrix of ${n} packages. A filled cell means the row package imports from the column package; the number is how many imports. Cells below the diagonal close a dependency cycle.</desc>`,
+    `<title id="${s}-title">${esc(noun.charAt(0).toUpperCase() + noun.slice(1))} dependency matrix</title>`,
+    `<desc id="${s}-desc">Matrix of ${n} ${esc(noun)}s. A filled cell means the row ${esc(noun)} imports from the column ${esc(noun)}; the number is how many imports. Cells below the diagonal close a dependency cycle.</desc>`,
     `<rect width="100%" height="100%" fill="${COLOR.paper}"/>`,
   ];
   matrix.order.forEach((p, i) => {

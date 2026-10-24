@@ -61,11 +61,23 @@ export const dbModelEntity = z.object({
   fields: z.array(dbField),
 });
 
+/** A class decorated with `@Module(...)` (`nest:` + file + `#` + class name). */
+export const nestModuleEntity = z.object({
+  type: z.literal('nest_module'),
+  id: z.string().regex(/^nest:/),
+  name: z.string().min(1),
+  /** The file that declares the class. */
+  path: repoPath,
+  /** 1-based line of the class. */
+  line: z.number().int().min(1),
+});
+
 export const entity = z.discriminatedUnion('type', [
   packageEntity,
   fileEntity,
   externalEntity,
   dbModelEntity,
+  nestModuleEntity,
 ]);
 
 export const importKind = z.enum(['static', 'reexport', 'dynamic', 'require']);
@@ -75,8 +87,9 @@ export const edge = z.object({
   /**
    * `imports`: file to file, package or external. `depends_on`: package to package or external,
    * derived from imports. `relates_to`: database model to the model it references (foreign-key side).
+   * `imports_module`: NestJS module to a module listed in its `imports`.
    */
-  type: z.enum(['imports', 'depends_on', 'relates_to']),
+  type: z.enum(['imports', 'depends_on', 'relates_to', 'imports_module']),
   from: z.string().min(1),
   to: z.string().min(1),
   origin,
@@ -93,6 +106,10 @@ export const edge = z.object({
     cardinality: z.enum(['many-to-one', 'one-to-one', 'many-to-many']).optional(),
     /** `relates_to` only: the foreign key may be null. */
     optional: z.boolean().optional(),
+    /** `imports_module` only: written as `forwardRef(() => X)`, a deliberate circular reference. */
+    forwardRef: z.boolean().optional(),
+    /** `imports_module` only: a dynamic module (`X.forRoot(...)`); what it adds at run time is not seen. */
+    dynamic: z.boolean().optional(),
   }),
   evidence: z.array(evidence),
 });
@@ -135,6 +152,7 @@ export type FileEntity = z.infer<typeof fileEntity>;
 export type ExternalEntity = z.infer<typeof externalEntity>;
 export type DbField = z.infer<typeof dbField>;
 export type DbModelEntity = z.infer<typeof dbModelEntity>;
+export type NestModuleEntity = z.infer<typeof nestModuleEntity>;
 export type Entity = z.infer<typeof entity>;
 export type ImportKind = z.infer<typeof importKind>;
 export type Edge = z.infer<typeof edge>;
@@ -146,6 +164,7 @@ export const packageId = (name: string) => `pkg:${name}`;
 export const fileId = (path: string) => `file:${path}`;
 export const externalId = (name: string) => `ext:${name}`;
 export const dbModelId = (name: string) => `db:${name}`;
+export const nestModuleId = (path: string, name: string) => `nest:${path}#${name}`;
 
 /** Stable JSON: object keys sorted, so equal data hashes equally. */
 export function canonicalJson(value: unknown): string {

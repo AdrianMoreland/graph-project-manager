@@ -36,6 +36,8 @@ export interface DiagramLink {
   typeOnly: boolean;
   /** Breaks a configured rule: drawn as a solid accent line. */
   flag?: boolean;
+  /** Class name put on the link's group, so a page can show or hide a set of links with CSS. */
+  group?: string;
 }
 
 export interface DiagramSpec {
@@ -438,7 +440,7 @@ export function drawDiagram(spec: DiagramSpec, layout: Layout, legend: LegendOpt
     const d = roundedPath(p.points);
     const accent = p.link.back || Boolean(p.link.flag);
     parts.push(
-      `<g data-from="${esc(p.link.from)}" data-to="${esc(p.link.to)}">`,
+      `<g${p.link.group ? ` class="${esc(p.link.group)}"` : ''} data-from="${esc(p.link.from)}" data-to="${esc(p.link.to)}">`,
       `<path d="${d}" fill="none" stroke="${COLOR.paper}" stroke-width="5" stroke-linejoin="round"/>`,
       `<path d="${d}" fill="none" stroke="${accent ? COLOR.accent : COLOR.muted}" stroke-width="${accent ? 1.5 : 1.2}"${
         p.link.back ? ' stroke-dasharray="5,4"' : p.link.typeOnly ? ' stroke-dasharray="2,3"' : ''

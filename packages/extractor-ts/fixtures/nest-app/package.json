@@ -1,0 +1,5 @@
+{
+  "name": "nest-app",
+  "private": true,
+  "dependencies": { "@nestjs/common": "*", "@nestjs/axios": "*" }
+}

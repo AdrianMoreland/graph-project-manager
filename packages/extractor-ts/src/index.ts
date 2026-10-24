@@ -7,3 +7,4 @@ export type { SnapshotMeta, SnapshotRead } from './snapshot.js';
 export { withExtractors } from './extractor.js';
 export type { Contribution, Extractor, ExtractorContext } from './extractor.js';
 export { PRISMA_EXTRACTOR_ID, prismaExtractor } from './prisma.js';
+export { NEST_EXTRACTOR_ID, nestExtractor } from './nest.js';
