@@ -2,9 +2,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import ts from 'typescript';
 import {
+  dtoId,
   endpointId,
   nestModuleId,
   repoPath,
+  type DtoEntity,
   type Edge,
   type EndpointEntity,
   type Entity,
@@ -130,6 +132,7 @@ export const nestExtractor: Extractor = {
     /** Guards registered for the whole app: `{ provide: APP_GUARD, useClass: X }` in any module. */
     const globalGuards = new Set<string>();
     const endpoints: EndpointEntity[] = [];
+    const dtos = new Map<string, DtoEntity>();
     const limitations: Limitation[] = [];
 
     // Files that mention `@Module(` or `@Controller(` are the only ones that can declare either.
@@ -168,7 +171,13 @@ export const nestExtractor: Extractor = {
           line: text.slice(0, versioning.index).split('\n').length,
         });
       }
-      if (!text.includes('@Module(') && !text.includes('@Controller(')) continue;
+      if (
+        !text.includes('@Module(') &&
+        !text.includes('@Controller(') &&
+        !text.includes('createZodDto(')
+      ) {
+        continue;
+      }
       const key = nearestConfig(root, file) ?? '';
       candidates.set(key, [...(candidates.get(key) ?? []), file]);
     }
@@ -245,6 +254,10 @@ export const nestExtractor: Extractor = {
               readImports(decorator, from);
             }
             readController(node);
+            const dto = dtoFromClass(node);
+            if (dto && dtos.get(dto)?.schema === null) {
+              unread(node, 'DTO is not built as createZodDto(name); its schema is not tracked');
+            }
           }
           ts.forEachChild(node, visit);
         };
@@ -299,6 +312,47 @@ export const nestExtractor: Extractor = {
           }
         };
 
+        /** The DTO class a name refers to: a class that extends `createZodDto(schema)`. */
+        const dtoFromClass = (cls: ts.ClassDeclaration): string | undefined => {
+          const target = repoFile(cls.getSourceFile());
+          if (!cls.name || !target || !fileSet.has(target)) return undefined;
+          const extendsCall = cls.heritageClauses?.find(
+            (h) => h.token === ts.SyntaxKind.ExtendsKeyword,
+          )?.types[0]?.expression;
+          if (
+            !extendsCall ||
+            !ts.isCallExpression(extendsCall) ||
+            !ts.isIdentifier(extendsCall.expression) ||
+            extendsCall.expression.text !== 'createZodDto'
+          ) {
+            return undefined;
+          }
+          const id = dtoId(target, cls.name.text);
+          const arg = extendsCall.arguments[0];
+          const csf = cls.getSourceFile();
+          if (!dtos.has(id)) {
+            dtos.set(id, {
+              type: 'dto',
+              id,
+              name: cls.name.text,
+              file: target,
+              line: csf.getLineAndCharacterOfPosition(cls.name.getStart(csf)).line + 1,
+              schema: arg && ts.isIdentifier(arg) ? arg.text : null,
+            });
+          }
+          return id;
+        };
+        const dtoOf = (name: ts.Expression): string | undefined => {
+          const cls = classOf(name);
+          return cls ? dtoFromClass(cls) : undefined;
+        };
+
+        /** `@ZodSerializerDto(X)`: the DTO that validates the response. */
+        const responseOf = (decorators: { name: string; call: ts.CallExpression }[]) => {
+          const arg = decorators.find((d) => d.name === 'ZodSerializerDto')?.call.arguments[0];
+          return arg && ts.isIdentifier(arg) ? (dtoOf(arg) ?? null) : null;
+        };
+
         /** `@UseGuards(A, B)` names and whether `@Public()` is present. */
         const guardsOf = (decorators: { name: string; call: ts.CallExpression }[]) => ({
           guards: decorators
@@ -325,7 +379,9 @@ export const nestExtractor: Extractor = {
             );
             arg = pathProp?.initializer;
           }
-          const onClass = guardsOf(callDecorators(cls));
+          const classDecorators = callDecorators(cls);
+          const onClass = guardsOf(classDecorators);
+          const classResponse = responseOf(classDecorators);
           let controllerPaths = literalPaths(arg);
           if (!controllerPaths) {
             unread(controller.call, 'controller path is computed; endpoints show (computed)');
@@ -335,6 +391,25 @@ export const nestExtractor: Extractor = {
             if (!ts.isMethodDeclaration(member) || !ts.isIdentifier(member.name)) continue;
             const decorators = callDecorators(member);
             const onMethod = guardsOf(decorators);
+            const response = responseOf(decorators) ?? classResponse;
+            let body: string | null = null;
+            let query: string | null = null;
+            const rawInputs: ('body' | 'query')[] = [];
+            for (const param of member.parameters) {
+              const input = callDecorators(param).find(
+                (d) => (d.name === 'Body' || d.name === 'Query') && d.call.arguments.length === 0,
+              );
+              if (!input) continue;
+              const slot = input.name === 'Body' ? 'body' : 'query';
+              const type = param.type;
+              const dto =
+                type && ts.isTypeReferenceNode(type) && ts.isIdentifier(type.typeName)
+                  ? dtoOf(type.typeName)
+                  : undefined;
+              if (!dto) rawInputs.push(slot);
+              else if (slot === 'body') body = dto;
+              else query = dto;
+            }
             for (const v of decorators.filter((d) => d.name === 'Version')) {
               unread(v.call, 'endpoint is versioned; its path does not include the version');
             }
@@ -360,6 +435,10 @@ export const nestExtractor: Extractor = {
                     line: lineOf(member.name),
                     module: null,
                     guards: [...onClass.guards, ...onMethod.guards],
+                    response,
+                    body,
+                    query,
+                    ...(rawInputs.length > 0 ? { rawInputs } : {}),
                     ...(onClass.isPublic || onMethod.isPublic ? { public: true } : {}),
                   });
                 }
@@ -459,7 +538,7 @@ export const nestExtractor: Extractor = {
       }
     }
 
-    const found: Entity[] = [...entities.values()];
+    const found: Entity[] = [...entities.values(), ...dtos.values()];
     for (const e of endpoints) {
       const module = moduleOfController.get(`${e.file}#${e.controller}`) ?? null;
       found.push({

@@ -1,0 +1,1 @@
+{ "name": "@fx/web", "private": true, "dependencies": { "@fx/contracts": "*" } }

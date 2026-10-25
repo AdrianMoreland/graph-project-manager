@@ -1,0 +1,1 @@
+{ "name": "@fx/contracts", "private": true, "dependencies": { "zod": "*" } }

@@ -4,6 +4,7 @@ import { parseArgs } from 'node:util';
 import { analyzeSnapshot, ingestKnip, type Analysis } from '@gpm/analysis';
 import {
   createSnapshot,
+  contractsExtractor,
   extract,
   nestExtractor,
   prismaExtractor,
@@ -132,7 +133,7 @@ export async function performScan(
   const base = await extract({ root, exclude: config.exclude });
   const extraction = await withExtractors(
     base,
-    [prismaExtractor, nestExtractor, prismaUsageExtractor],
+    [prismaExtractor, nestExtractor, prismaUsageExtractor, contractsExtractor],
     {
       root,
       exclude: config.exclude,

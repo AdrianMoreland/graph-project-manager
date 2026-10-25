@@ -91,6 +91,34 @@ export const endpointEntity = z.object({
   guards: z.array(z.string()).optional(),
   /** Marked `@Public()`, on the class or the method: the usual way to opt out of a global auth guard. */
   public: z.boolean().optional(),
+  /** DTO IDs validating the response, body and query; null when there is none. Absent in older snapshots. */
+  response: z.string().nullable().optional(),
+  body: z.string().nullable().optional(),
+  query: z.string().nullable().optional(),
+  /** `@Body()` or `@Query()` parameters typed by something other than a DTO class. */
+  rawInputs: z.array(z.enum(['body', 'query'])).optional(),
+});
+
+/** A class built with `createZodDto(schema)` (`dto:` + file + `#` + class name). */
+export const dtoEntity = z.object({
+  type: z.literal('dto'),
+  id: z.string().regex(/^dto:/),
+  name: z.string().min(1),
+  file: repoPath,
+  line: z.number().int().min(1),
+  /** The identifier passed to `createZodDto`, or null when it is anything else. */
+  schema: z.string().nullable(),
+});
+
+/** An exported Zod schema in a package whose schemas the DTOs wrap (`contract:` + file + `#` + name). */
+export const contractEntity = z.object({
+  type: z.literal('contract'),
+  id: z.string().regex(/^contract:/),
+  name: z.string().min(1),
+  file: repoPath,
+  line: z.number().int().min(1),
+  /** Packages that import it and hold no DTO (the web and phone clients), sorted. */
+  clients: z.array(z.string()),
 });
 
 export const entity = z.discriminatedUnion('type', [
@@ -100,6 +128,8 @@ export const entity = z.discriminatedUnion('type', [
   dbModelEntity,
   nestModuleEntity,
   endpointEntity,
+  dtoEntity,
+  contractEntity,
 ]);
 
 export const importKind = z.enum(['static', 'reexport', 'dynamic', 'require']);
@@ -179,6 +209,8 @@ export type DbField = z.infer<typeof dbField>;
 export type DbModelEntity = z.infer<typeof dbModelEntity>;
 export type NestModuleEntity = z.infer<typeof nestModuleEntity>;
 export type EndpointEntity = z.infer<typeof endpointEntity>;
+export type DtoEntity = z.infer<typeof dtoEntity>;
+export type ContractEntity = z.infer<typeof contractEntity>;
 export type Entity = z.infer<typeof entity>;
 export type ImportKind = z.infer<typeof importKind>;
 export type Edge = z.infer<typeof edge>;
@@ -197,6 +229,8 @@ export const endpointId = (
   method: string,
   path: string,
 ) => `endpoint:${file}#${controller}.${handler}:${method} ${path}`;
+export const dtoId = (file: string, name: string) => `dto:${file}#${name}`;
+export const contractId = (file: string, name: string) => `contract:${file}#${name}`;
 export const nestModuleId = (path: string, name: string) => `nest:${path}#${name}`;
 
 /** Stable JSON: object keys sorted, so equal data hashes equally. */

@@ -1,0 +1,1 @@
+{ "name": "@fx/api", "private": true, "dependencies": { "@fx/contracts": "*", "@nestjs/common": "*", "nestjs-zod": "*" } }

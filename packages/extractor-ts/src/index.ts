@@ -8,4 +8,5 @@ export { withExtractors } from './extractor.js';
 export type { Contribution, Extractor, ExtractorContext } from './extractor.js';
 export { PRISMA_EXTRACTOR_ID, prismaExtractor } from './prisma.js';
 export { NEST_EXTRACTOR_ID, nestExtractor } from './nest.js';
+export { CONTRACTS_EXTRACTOR_ID, contractsExtractor } from './contracts.js';
 export { PRISMA_USAGE_EXTRACTOR_ID, prismaUsageExtractor } from './prisma-usage.js';
