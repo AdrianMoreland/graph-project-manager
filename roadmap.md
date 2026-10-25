@@ -736,7 +736,13 @@ detail: outline
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
   - verify: cmd `pnpm --filter @gpm/report test`
   - docs: docs/architecture/graph-model.md
-- [ ] **M10.4** Outline: Zod contract drift between schema, DTO and Prisma model · P3 · L
+- [ ] **M10.4** Contract wiring report: the chain from each endpoint to its DTO class and contract schema (`createZodDto`, `@ZodSerializerDto`), read statically · P3 · M
+  - depends: M10.3
+  - accept: on a fixture, each endpoint lists the DTO and contract schema validating its response, body and query; endpoints with no response DTO, body or query parameters that are not a DTO class, contract schemas no DTO wraps and DTO classes no endpoint uses are listed as plain facts; coverage per module is the share of endpoints with all three validated; each contract schema shows which client packages import it and how many endpoints share it; anything built other than `createZodDto(x)` is a limitation; the report section appears only when `createZodDto` is found; no run-time import of project code, no finding is added
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+  - verify: cmd `pnpm --filter @gpm/report test`
+  - docs: docs/architecture/graph-model.md
+- [ ] **M10.7** Outline: contract fields against Prisma columns, with a configured contract-to-model mapping; heuristic, report only · P3 · L
 - [x] **M10.5** Module-by-table CRUD matrix: `db.<model>.<op>` calls attributed to the module whose directory holds the file · P2 · M
   - depends: M10.3
   - accept: on a fixture, each Prisma call becomes a module-to-`db_model` edge with C, R, U or D (`upsert` is C and U) and source evidence, marked inferred and heuristic; raw SQL is a limitation, not an access; the report gets a matrix (rows by module layer, columns by how many modules touch the table) and a note listing tables written by more than one module
