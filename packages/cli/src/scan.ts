@@ -54,12 +54,13 @@ export function readKnipFindings(
 }
 
 type ConfigRead =
-  { ok: true; exclude: string[]; boundaries?: Boundaries } | { ok: false; reason: string };
+  | { ok: true; exclude: string[]; boundaries?: Boundaries; contractModels: Record<string, string> }
+  | { ok: false; reason: string };
 
 /** Reads `gpm.config.json` if there is one. A broken config is an error, never silently ignored. */
 export function readConfig(root: string): ConfigRead {
   const path = join(root, 'gpm.config.json');
-  if (!existsSync(path)) return { ok: true, exclude: [] };
+  if (!existsSync(path)) return { ok: true, exclude: [], contractModels: {} };
   let json: unknown;
   try {
     json = JSON.parse(readFileSync(path, 'utf8'));
@@ -79,6 +80,7 @@ export function readConfig(root: string): ConfigRead {
   return {
     ok: true,
     exclude: parsed.data.exclude,
+    contractModels: parsed.data.contracts?.models ?? {},
     ...(parsed.data.boundaries ? { boundaries: parsed.data.boundaries } : {}),
   };
 }
@@ -137,6 +139,7 @@ export async function performScan(
     {
       root,
       exclude: config.exclude,
+      contractModels: config.contractModels,
     },
   );
   const revision = await readRevision(root);

@@ -7,6 +7,8 @@ export interface ExtractorContext {
   exclude: readonly string[];
   /** Entities found so far (the import graph and earlier extractors), for extractors that build on them. */
   known?: readonly Entity[];
+  /** `contracts.models` of `gpm.config.json`: contract schema name to Prisma model name. */
+  contractModels?: Readonly<Record<string, string>>;
 }
 
 /** What an additional extractor adds to the TypeScript import graph. */

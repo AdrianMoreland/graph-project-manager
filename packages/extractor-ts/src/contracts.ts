@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import ts from 'typescript';
-import { contractId, type ContractEntity, type DtoEntity } from '@gpm/model';
+import {
+  contractId,
+  type ContractEntity,
+  type ContractField,
+  type DbModelEntity,
+  type DtoEntity,
+  type Limitation,
+} from '@gpm/model';
 import { discoverPackages, listSourceFiles, owningPackage } from './discover.js';
 import type { Extractor } from './extractor.js';
 import { packageNameOf } from './extract.js';
@@ -22,6 +29,118 @@ function startsAtZ(node: ts.Expression): boolean {
   }
 }
 
+interface Step {
+  name: string;
+  args: readonly ts.Expression[];
+}
+
+/** `z.object({...}).extend(...).optional()` as the list of calls after `z`; undefined when it does not start at `z`. */
+function chain(node: ts.Expression): Step[] | undefined {
+  const steps: Step[] = [];
+  let current: ts.Expression = node;
+  for (;;) {
+    if (ts.isCallExpression(current) && ts.isPropertyAccessExpression(current.expression)) {
+      steps.unshift({ name: current.expression.name.text, args: current.arguments });
+      current = current.expression.expression;
+    } else if (ts.isPropertyAccessExpression(current)) {
+      steps.unshift({ name: current.name.text, args: [] });
+      current = current.expression;
+    } else if (ts.isParenthesizedExpression(current)) {
+      current = current.expression;
+    } else return ts.isIdentifier(current) && current.text === 'z' ? steps : undefined;
+  }
+}
+
+const KINDS = new Map<string, ContractField['kind']>([
+  ['string', 'string'],
+  ['number', 'number'],
+  ['bigint', 'number'],
+  ['boolean', 'boolean'],
+  ['date', 'date'],
+  ['enum', 'enum'],
+  ['nativeEnum', 'enum'],
+  ['array', 'array'],
+  ['object', 'object'],
+  ['literal', 'literal'],
+  ['record', 'record'],
+]);
+
+function fieldOf(name: string, value: ts.Expression): ContractField {
+  if (ts.isIdentifier(value)) return { name, kind: 'ref', optional: false, nullable: false };
+  const steps = chain(value) ?? [];
+  const names = steps.map((s) => s.name);
+  const first = names.find((n) => n !== 'coerce');
+  return {
+    name,
+    kind: (first && KINDS.get(first)) || 'other',
+    optional: names.some((n) => ['optional', 'default', 'nullish', 'catch'].includes(n)),
+    nullable: names.some((n) => ['nullable', 'nullish'].includes(n)),
+  };
+}
+
+/** Fields of an object literal; undefined for spreads, computed keys or anything but a literal. */
+function literalFields(node: ts.Expression | undefined): Map<string, ts.Expression> | undefined {
+  if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
+  const fields = new Map<string, ts.Expression>();
+  for (const p of node.properties) {
+    if (!ts.isPropertyAssignment(p)) return undefined;
+    const key = ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : undefined;
+    if (key === undefined) return undefined;
+    fields.set(key, p.initializer);
+  }
+  return fields;
+}
+
+const IGNORED = new Set([
+  'strict',
+  'passthrough',
+  'strip',
+  'describe',
+  'refine',
+  'superRefine',
+  'transform',
+  'brand',
+  'readonly',
+  'optional',
+  'nullable',
+  'nullish',
+  'default',
+  'meta',
+  'check',
+  'openapi',
+]);
+
+/** The fields of a `z.object` schema, following `extend`, `pick`, `omit` and `partial`; undefined when it cannot be read. */
+function shapeOf(init: ts.Expression): ContractField[] | undefined {
+  const steps = chain(init);
+  if (!steps || (steps[0]?.name !== 'object' && steps[0]?.name !== 'strictObject'))
+    return undefined;
+  let fields = literalFields(steps[0].args[0]);
+  if (!fields) return undefined;
+  let partial = false;
+  for (const step of steps.slice(1)) {
+    if (step.name === 'extend') {
+      const more = literalFields(step.args[0]);
+      if (!more) return undefined;
+      fields = new Map([...fields, ...more]);
+    } else if (step.name === 'pick' || step.name === 'omit') {
+      const keys = literalFields(step.args[0]);
+      if (!keys) return undefined;
+      const kept: [string, ts.Expression][] = [...fields].filter(
+        ([k]) => (step.name === 'pick') === keys.has(k),
+      );
+      fields = new Map(kept);
+    } else if (step.name === 'partial') partial = true;
+    else if (!IGNORED.has(step.name)) return undefined;
+  }
+  return [...fields]
+    .map(([name, value]) => {
+      const f = fieldOf(name, value);
+      return partial ? { ...f, optional: true } : f;
+    })
+    .sort((a, b) => cmp(a.name, b.name));
+}
+
 /**
  * Finds the Zod schemas the DTOs wrap and who else uses them. A contract package is any package
  * that exports a Zod schema named in a `createZodDto(...)` call; every exported `z.`-rooted const
@@ -30,7 +149,7 @@ function startsAtZ(node: ts.Expression): boolean {
  */
 export const contractsExtractor: Extractor = {
   id: CONTRACTS_EXTRACTOR_ID,
-  async extract({ root: rawRoot, exclude, known = [] }) {
+  async extract({ root: rawRoot, exclude, known = [], contractModels = {} }) {
     const dtos = known.filter((e): e is DtoEntity => e.type === 'dto');
     if (dtos.length === 0) return { entities: [], edges: [], limitations: [] };
     const root = resolve(rawRoot);
@@ -49,7 +168,7 @@ export const contractsExtractor: Extractor = {
       return hit;
     };
 
-    const exported: { file: string; name: string; line: number }[] = [];
+    const exported: { file: string; name: string; line: number; init: ts.Expression }[] = [];
     for (const file of files) {
       let text: string;
       try {
@@ -72,6 +191,7 @@ export const contractsExtractor: Extractor = {
               file,
               name: d.name.text,
               line: sf.getLineAndCharacterOfPosition(d.name.getStart(sf)).line + 1,
+              init: d.initializer,
             });
           }
         }
@@ -117,7 +237,46 @@ export const contractsExtractor: Extractor = {
       }
     }
 
+    const models = new Map(
+      known.filter((e): e is DbModelEntity => e.type === 'db_model').map((m) => [m.name, m]),
+    );
+    const limitations: Limitation[] = [];
     const entities: ContractEntity[] = contracts
+      .map((c) => {
+        const shape = shapeOf(c.init);
+        const configured = contractModels[c.name];
+        const conventional = /^(.+)Schema$/.exec(c.name)?.[1];
+        const guess = conventional
+          ? conventional.charAt(0).toUpperCase() + conventional.slice(1)
+          : undefined;
+        let model: string | null = null;
+        let mapping: ContractEntity['mapping'];
+        if (configured !== undefined) {
+          if (models.has(configured)) {
+            model = `db:${configured}`;
+            mapping = 'configured';
+          } else {
+            limitations.push({
+              stage: 'resolve',
+              reason: `contract ${c.name} is mapped to ${configured}, which is not a Prisma model`,
+              file: c.file,
+              line: c.line,
+            });
+          }
+        } else if (guess && models.has(guess)) {
+          model = `db:${guess}`;
+          mapping = 'convention';
+        }
+        if (model && !shape) {
+          limitations.push({
+            stage: 'parse',
+            reason: `shape of ${c.name} could not be read; its fields are not compared with ${model.slice(3)}`,
+            file: c.file,
+            line: c.line,
+          });
+        }
+        return { ...c, shape, model, mapping };
+      })
       .map((c) => ({
         type: 'contract' as const,
         id: contractId(c.file, c.name),
@@ -125,8 +284,10 @@ export const contractsExtractor: Extractor = {
         file: c.file,
         line: c.line,
         clients: [...(clients.get(`${packageOf(c.file)?.dir}#${c.name}`) ?? [])].sort(),
+        ...(c.shape ? { shape: c.shape } : {}),
+        ...(c.mapping ? { model: c.model, mapping: c.mapping } : {}),
       }))
       .sort((a, b) => cmp(a.id, b.id));
-    return { entities, edges: [], limitations: [] };
+    return { entities, edges: [], limitations };
   },
 };

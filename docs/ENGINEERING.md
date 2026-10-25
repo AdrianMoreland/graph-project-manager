@@ -26,7 +26,7 @@ pnpm gpm diff [--base-snapshot <file>]       # what changed since the committed 
 pnpm gpm pr-comment                        # markdown impact summary on stdout; never posts (from M14)
 ```
 
-`gpm.config.json` at the repository root can list `exclude` path prefixes (for example intentionally broken fixtures); a broken config stops the scan instead of being ignored.
+`gpm.config.json` at the repository root can list `exclude` path prefixes (for example intentionally broken fixtures); a broken config stops the scan instead of being ignored. `contracts.models` maps a contract schema name to a Prisma model name for the report's field comparison (`{ "contracts": { "models": { "categorySchema": "Category" } } }`); without it `fooSchema` is compared with `Foo` when that model exists.
 
 ## Rules that hold everywhere
 

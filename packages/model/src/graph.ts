@@ -110,6 +110,28 @@ export const dtoEntity = z.object({
   schema: z.string().nullable(),
 });
 
+export const contractKind = z.enum([
+  'string',
+  'number',
+  'boolean',
+  'date',
+  'enum',
+  'array',
+  'object',
+  'literal',
+  'record',
+  'ref',
+  'other',
+]);
+
+/** One field of a contract's `z.object` shape, read from source. */
+export const contractField = z.object({
+  name: z.string().min(1),
+  kind: contractKind,
+  optional: z.boolean(),
+  nullable: z.boolean(),
+});
+
 /** An exported Zod schema in a package whose schemas the DTOs wrap (`contract:` + file + `#` + name). */
 export const contractEntity = z.object({
   type: z.literal('contract'),
@@ -119,6 +141,11 @@ export const contractEntity = z.object({
   line: z.number().int().min(1),
   /** Packages that import it and hold no DTO (the web and phone clients), sorted. */
   clients: z.array(z.string()),
+  /** Fields of the `z.object` shape, when it could be read (literal fields, `extend`, `pick`, `omit`, `partial`). */
+  shape: z.array(contractField).optional(),
+  /** The Prisma model it is compared with: from `gpm.config.json` or the `fooSchema` to `Foo` convention. */
+  model: z.string().nullable().optional(),
+  mapping: z.enum(['configured', 'convention']).optional(),
 });
 
 export const entity = z.discriminatedUnion('type', [
@@ -209,6 +236,7 @@ export type DbField = z.infer<typeof dbField>;
 export type DbModelEntity = z.infer<typeof dbModelEntity>;
 export type NestModuleEntity = z.infer<typeof nestModuleEntity>;
 export type EndpointEntity = z.infer<typeof endpointEntity>;
+export type ContractField = z.infer<typeof contractField>;
 export type DtoEntity = z.infer<typeof dtoEntity>;
 export type ContractEntity = z.infer<typeof contractEntity>;
 export type Entity = z.infer<typeof entity>;

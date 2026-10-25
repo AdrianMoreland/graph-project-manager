@@ -80,3 +80,13 @@ describe('validateBoundaries', () => {
     expect(problems[1]).toContain('boundaries.rules[1] (allow-only) names the group "nope"');
   });
 });
+
+describe('contracts mapping', () => {
+  it('accepts a model map and defaults it to empty', () => {
+    expect(gpmConfig.parse({ contracts: { models: { aSchema: 'A' } } }).contracts?.models).toEqual({
+      aSchema: 'A',
+    });
+    expect(gpmConfig.parse({ contracts: {} }).contracts?.models).toEqual({});
+    expect(gpmConfig.safeParse({ contracts: { models: { aSchema: '' } } }).success).toBe(false);
+  });
+});

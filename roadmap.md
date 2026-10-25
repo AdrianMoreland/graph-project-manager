@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.6, M14.1 to M14.3, most of M1 and M2 · next: the M10 milestone close-out (M10.7 is an outline) · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, most of M1 and M2 · next: none planned; M10 exit is checked against Finally below · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -713,8 +713,8 @@ detail: outline
 size: L
 delivers: Prisma schema entities, NestJS module graph and DSM, then API surface, CRUD ownership and endpoint-by-guard matrices, Zod contract drift; the second real extractor triggers the extractor plugin interface
 problem: relate code structure to APIs and data
-exit: outline only; schedule after M14
-detail: outline
+exit: every task above is done and verified; a scan of a NestJS and Prisma repository (Finally, read-only) reports its module graph, endpoints, guards, data access, contract wiring and contract fields without running its code; each framework fact carries provenance and what could not be read is a limitation
+detail: full
 
 - [x] **M10.1** Prisma schema extractor and entity-relationship diagram in the report; extract the plugin interface only now · P2 · M
   - depends: M3.4
@@ -742,7 +742,13 @@ detail: outline
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
   - verify: cmd `pnpm --filter @gpm/report test`
   - docs: docs/architecture/graph-model.md
-- [ ] **M10.7** Outline: contract fields against Prisma columns, with a configured contract-to-model mapping; heuristic, report only · P3 · L
+- [x] **M10.7** Contract fields against Prisma columns, with a configured contract-to-model mapping; heuristic, report only · P3 · L
+  - depends: M10.4
+  - accept: on a fixture, a contract maps to a Prisma model through `contracts.models` in `gpm.config.json` or the `fooSchema` to `Foo` convention (configured wins; a mapping to a model that does not exist is a limitation); the `z.object` shape is read statically with `extend`, `pick`, `omit` and `partial` followed, and a shape that cannot be read (spreads, `merge`) is a limitation when the contract is mapped; the report compares fields by name and says matches, not in the model, kind differs (Decimal may be a string, dates may be strings) and required here but optional in the model, lists model fields the contract omits, and states that this is a heuristic; no finding is added
+  - verify: cmd `pnpm --filter @gpm/model test`
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+  - verify: cmd `pnpm --filter @gpm/report test`
+  - docs: docs/architecture/graph-model.md
 - [x] **M10.5** Module-by-table CRUD matrix: `db.<model>.<op>` calls attributed to the module whose directory holds the file · P2 · M
   - depends: M10.3
   - accept: on a fixture, each Prisma call becomes a module-to-`db_model` edge with C, R, U or D (`upsert` is C and U) and source evidence, marked inferred and heuristic; raw SQL is a limitation, not an access; the report gets a matrix (rows by module layer, columns by how many modules touch the table) and a note listing tables written by more than one module

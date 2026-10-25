@@ -1,0 +1,17 @@
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        Int      @id
+  email     String   @unique
+  name      String?
+  createdAt DateTime
+}
+
+model Account {
+  id      Int     @id
+  balance Decimal
+  active  Boolean
+  note    String?
+}
