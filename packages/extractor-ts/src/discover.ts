@@ -43,7 +43,8 @@ function walk(root: string, dir: string, out: string[]): void {
 
 /**
  * Source files of the repository, repo-relative with `/` separators. Uses git so `.gitignore` is
- * respected exactly; outside a git repository it walks the tree and skips well-known output dirs.
+ * respected exactly; outside a git repository it walks the tree. Well-known output dirs are skipped
+ * either way, so build output a repository commits on purpose is not read as source.
  */
 export function listSourceFiles(
   root: string,
@@ -67,7 +68,10 @@ export async function listFiles(
     walk(root, '', all);
   }
   const candidates = [...new Set(all)].filter(
-    (p) => wanted(p) && existsSync(join(root, p)) && !p.split('/').includes('node_modules'),
+    (p) =>
+      wanted(p) &&
+      existsSync(join(root, p)) &&
+      !p.split('/').some((segment) => ALWAYS_SKIPPED_DIRS.has(segment)),
   );
   const prefixes = exclude.map((e) => e.replace(/\/+$/, ''));
   const files = candidates.filter((p) => !prefixes.some((e) => p === e || p.startsWith(`${e}/`)));
