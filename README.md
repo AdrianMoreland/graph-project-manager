@@ -23,3 +23,7 @@ pnpm gpm baseline update # accept today's findings (commit gpm.baseline.json)
 pnpm gpm check           # exit 1 on findings that are not in the baseline (use in CI)
 pnpm gpm serve           # roadmap viewer at http://127.0.0.1:4747
 ```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE).
