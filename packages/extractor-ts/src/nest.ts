@@ -121,7 +121,8 @@ function optionsOf(configPath: string | undefined): ts.CompilerOptions {
  */
 export const nestExtractor: Extractor = {
   id: NEST_EXTRACTOR_ID,
-  async extract({ root: rawRoot, exclude }) {
+  async extract({ root: rawRoot, exclude, dtoFactories = [] }) {
+    const factories = new Set(['createZodDto', ...dtoFactories]);
     const root = resolve(rawRoot);
     const { files } = await listSourceFiles(root, exclude);
     const fileSet = new Set(files);
@@ -174,7 +175,7 @@ export const nestExtractor: Extractor = {
       if (
         !text.includes('@Module(') &&
         !text.includes('@Controller(') &&
-        !text.includes('createZodDto(')
+        ![...factories].some((f) => text.includes(`${f}(`))
       ) {
         continue;
       }
@@ -312,7 +313,7 @@ export const nestExtractor: Extractor = {
           }
         };
 
-        /** The DTO class a name refers to: a class that extends `createZodDto(schema)`. */
+        /** The DTO class a name refers to: a class that extends `createZodDto(schema)` or a configured wrapper. */
         const dtoFromClass = (cls: ts.ClassDeclaration): string | undefined => {
           const target = repoFile(cls.getSourceFile());
           if (!cls.name || !target || !fileSet.has(target)) return undefined;
@@ -323,7 +324,7 @@ export const nestExtractor: Extractor = {
             !extendsCall ||
             !ts.isCallExpression(extendsCall) ||
             !ts.isIdentifier(extendsCall.expression) ||
-            extendsCall.expression.text !== 'createZodDto'
+            !factories.has(extendsCall.expression.text)
           ) {
             return undefined;
           }

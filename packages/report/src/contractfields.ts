@@ -71,7 +71,8 @@ export function pairings(snapshot: Snapshot): Pairing[] {
       const allowed = relation ? ANY : (FITS[m.type] ?? (m.type === 'Json' ? ANY : [...ANY]));
       if (!relation && FITS[m.type] && !allowed.includes(field.kind))
         return { field, model: m, status: 'kind' };
-      if (m.optional && !field.optional && !field.nullable)
+      // A field built by a helper call (kind `other`) may well be nullable: not judged.
+      if (m.optional && field.kind !== 'other' && !field.optional && !field.nullable)
         return { field, model: m, status: 'null' };
       return { field, model: m, status: 'ok' };
     });

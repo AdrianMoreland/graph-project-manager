@@ -49,9 +49,16 @@ export const gpmConfig = z.looseObject({
   /** Repo-relative path prefixes the scan leaves out, for example intentionally broken fixtures. */
   exclude: z.array(z.string().min(1)).default([]),
   boundaries: boundaries.optional(),
-  /** Contract schema name to Prisma model name, for contracts the `fooSchema` to `Foo` convention misses. */
   contracts: z
-    .object({ models: z.record(z.string().min(1), z.string().min(1)).default({}) })
+    .object({
+      /** Contract schema name to Prisma model name, for contracts the `fooSchema` to `Foo` convention misses. */
+      models: z.record(z.string().min(1), z.string().min(1)).default({}),
+      /**
+       * Names of the project's own wrappers around `createZodDto`, such as `createDto`: a DTO class
+       * that extends `createDto(schema, ...)` is read like one that extends `createZodDto(schema)`.
+       */
+      factories: z.array(z.string().min(1)).default([]),
+    })
     .optional(),
 });
 
