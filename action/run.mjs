@@ -1,9 +1,16 @@
 // Entry point of the composite action: gate, summarise, report, comment. Configuration comes from
 // environment variables set by action.yml. Exit code: the gate's (0 pass, 1 new findings, 2 no verdict).
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { upsertComment } from './post-comment.mjs';
 
@@ -13,6 +20,11 @@ const target = resolve(env.GPM_PATH || '.');
 const out = resolve(env.GPM_OUT || join(env.RUNNER_TEMP || tmpdir(), 'gpm'));
 const failOn = env.GPM_FAIL_ON || 'error';
 const knip = env.GPM_KNIP ? ['--knip', resolve(env.GPM_KNIP)] : [];
+// A main-branch snapshot restored from the CI cache gives a file-level diff. Missing, or combined with
+// knip (which compares with the baseline only): the committed baseline is the base.
+const baseFile = env.GPM_BASE_SNAPSHOT ? resolve(env.GPM_BASE_SNAPSHOT) : '';
+const base =
+  baseFile && existsSync(baseFile) && knip.length === 0 ? ['--base-snapshot', baseFile] : [];
 mkdirSync(out, { recursive: true });
 
 function gpm(args, { quiet = false } = {}) {
@@ -39,7 +51,15 @@ let markdown;
 if (check.code === 2) {
   markdown = `**gpm could not give a verdict.**\n\n${check.stderr.trim() || check.stdout.trim()}\n`;
 } else {
-  const summary = gpm(['pr-comment', target, '--out', out, ...knip], { quiet: true });
+  let summary = gpm(['pr-comment', target, '--out', out, ...knip, ...base], { quiet: true });
+  if (base.length > 0 && summary.code !== 0) {
+    console.log(
+      '::warning::gpm could not use the cached main snapshot; compared with the baseline.',
+    );
+    summary = gpm(['pr-comment', target, '--out', out, ...knip], { quiet: true });
+  } else if (base.length > 0) {
+    console.log('gpm compared with the cached main-branch snapshot.');
+  }
   markdown =
     summary.code === 0
       ? summary.stdout
@@ -52,7 +72,14 @@ if (env.GITHUB_OUTPUT) {
   appendFileSync(env.GITHUB_OUTPUT, `exit-code=${check.code}\n`);
 }
 
-// 4. The pull request comment, only on pull requests and only when asked for.
+// 4. Keep this run's snapshot for the cache, so pull requests can diff against it.
+const latest = join(out, '.gpm', 'snapshots', 'latest.json');
+if (env.GPM_SAVE_SNAPSHOT && existsSync(latest)) {
+  mkdirSync(dirname(resolve(env.GPM_SAVE_SNAPSHOT)), { recursive: true });
+  copyFileSync(latest, resolve(env.GPM_SAVE_SNAPSHOT));
+}
+
+// 5. The pull request comment, only on pull requests and only when asked for.
 if (
   env.GPM_COMMENT !== 'false' &&
   env.GITHUB_EVENT_NAME?.startsWith('pull_request') &&
