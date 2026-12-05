@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-10-19 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, most of M1 and M2 · next: none planned; M10 exit is checked against Finally below · blocked on the GitHub remote: M14.4 (action written and tested against a fake API, never run on GitHub), M1.9 (CI job written, never run) · open: M5.5, OD6 licence and OD8 name (before the action is published) · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · next: M14.4 (prove the Action on this repo's pull requests), M14.5, then the repository goes public (MIT) and Goldilocks runs the gate · open: M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -439,11 +439,10 @@ detail: full
   - depends: M1.5
   - accept: a fixture roadmap with errors renders with the issues listed; no `.gpm/` produces no console errors
   - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M1.9** Playwright smoke test: serve the fixture roadmap and assert current milestone, a blocker and a task detail · P1 · S
+- [x] **M1.9** Playwright smoke test: serve the fixture roadmap and assert current milestone, a blocker and a task detail · P1 · S
   - depends: M1.6
   - accept: test passes locally and in CI
   - verify: cmd `pnpm test:e2e`
-  - status: in-progress
 
 ### M2: Verification (minimal)
 size: S
@@ -666,8 +665,7 @@ detail: full
   - verify: cmd `pnpm --filter @gpm/cli test`
 - [ ] **M14.4** Composite GitHub Action in the tool repo: install, scan, `gpm check`, post or update one pull request comment with `GITHUB_TOKEN`, upload the report as an artifact · P1 · M
   - depends: M14.3, M1.9
-  - status: blocked
-  - blocked: written and tested against a fake GitHub API, but never run on GitHub; needs the remote (OD1 resolved, remote not created), a CI run (M1.9), and the licence (OD6) and name (OD8) before it is published
+  - status: in-progress
   - accept: the action runs on a pull request in a real repo and the comment appears once and is updated on later pushes
   - verify: file `action/action.yml`
   - verify: cmd `pnpm test:action`
@@ -811,7 +809,7 @@ detail: outline
 
 ## Open decisions
 
-- [x] **OD1** CI host: GitHub Actions; the owner creates the remote later (repo visibility still open) (blocks M0.4 and M6.4)
+- [x] **OD1** CI host: GitHub Actions; the repository is on GitHub and becomes public once the Action is proven (blocks M0.4 and M6.4)
   - blocks: M0.4
 - [ ] **OD2** Agree performance targets (proposed values in section 3). Measured 2026-10-18: scanning Finally (351 files, 10 packages) takes about 4 to 5 s cold; this repo (113 files) under 1 s
   - blocks: M13.5
@@ -821,10 +819,10 @@ detail: outline
   - blocks: M3.6
 - [x] **OD5** The baseline stores finding fingerprints and package dependencies only, no entity IDs and no timestamps; snapshots are untracked, one per commit plus `latest.json` (M6.2)
   - blocks: M6.2
-- [ ] **OD6** Licence for the repository (needed before the Action is published)
+- [x] **OD6** Licence: MIT (decided 2026-12-05)
   - blocks: M14.4
 - [ ] **OD7** Trigger and plan for moving to TypeScript 7 once a stable programmatic API exists
-- [ ] **OD8** Final product name (needed before the Action is published)
+- [x] **OD8** Name: keep "Graph Project Manager", CLI `gpm` (decided 2026-12-05)
   - blocks: M14.4
 - [ ] **OD9** May tracked docs describe a model-based annotation feature as a product feature? The no-tool-traces rule is about development tooling, not product features; confirm before M15.2
   - blocks: M15.2
