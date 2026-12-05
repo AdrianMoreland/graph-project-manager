@@ -1,7 +1,7 @@
 // Run with: node --test action/action.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -80,7 +80,7 @@ describe('run.mjs', () => {
   const dirs = [];
   after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-  const run = (setup) => {
+  const run = (setup, extraEnv = {}) => {
     const dir = mkdtempSync(join(tmpdir(), 'gpm-action-'));
     dirs.push(dir);
     const repo = join(dir, 'repo');
@@ -102,6 +102,7 @@ describe('run.mjs', () => {
           GPM_OUT: join(dir, 'out'),
           GITHUB_OUTPUT: join(dir, 'github-output'),
           GITHUB_STEP_SUMMARY: join(dir, 'summary'),
+          ...extraEnv,
         },
       },
     );
@@ -153,5 +154,51 @@ describe('run.mjs', () => {
     );
     assert.match(readFileSync(join(dir, 'go2'), 'utf8'), /exit-code=0/);
     assert.equal(result.status, 0);
+  });
+});
+
+describe('run.mjs with a cached base snapshot', () => {
+  const dirs = [];
+  after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+  const cli = fileURLToPath(new URL('../packages/cli/dist/index.js', import.meta.url));
+  const runJs = fileURLToPath(new URL('./run.mjs', import.meta.url));
+  const go = (repo, out, extra) =>
+    spawnSync(process.execPath, [runJs], {
+      encoding: 'utf8',
+      env: {
+        PATH: process.env.PATH,
+        SystemRoot: process.env.SystemRoot,
+        GPM_PATH: repo,
+        GPM_OUT: out,
+        ...extra,
+      },
+    });
+
+  it('saves the snapshot on main, and a later run diffs against it; a missing file falls back to the baseline', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'gpm-action-cache-'));
+    dirs.push(dir);
+    const repo = join(dir, 'repo');
+    cpSync(
+      fileURLToPath(new URL('../packages/extractor-ts/fixtures/layered', import.meta.url)),
+      repo,
+      { recursive: true, filter: (src) => !src.includes('.gpm') },
+    );
+    assert.equal(spawnSync(process.execPath, [cli, 'baseline', 'update', repo]).status, 0);
+    const saved = join(dir, 'cache', 'latest.json');
+
+    const main = go(repo, join(dir, 'out-main'), { GPM_SAVE_SNAPSHOT: saved });
+    assert.equal(main.status, 0, main.stderr);
+    assert.ok(existsSync(saved));
+
+    const pr = go(repo, join(dir, 'out-pr'), { GPM_BASE_SNAPSHOT: saved });
+    assert.equal(pr.status, 0, pr.stderr);
+    assert.match(pr.stdout, /cached main-branch snapshot/);
+
+    const miss = go(repo, join(dir, 'out-miss'), {
+      GPM_BASE_SNAPSHOT: join(dir, 'cache', 'absent.json'),
+    });
+    assert.equal(miss.status, 0, miss.stderr);
+    assert.doesNotMatch(miss.stdout, /cached main-branch snapshot/);
+    assert.match(readFileSync(join(dir, 'out-miss', 'comment.md'), 'utf8'), /no new or resolved/);
   });
 });

@@ -26,8 +26,8 @@ jobs:
       - run: pnpm test:e2e
 
   # Runs this repository's own Action on its pull requests: the gate, the comment and the report.
+  # On main it only caches the snapshot that pull requests diff against.
   gate:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       contents: read
