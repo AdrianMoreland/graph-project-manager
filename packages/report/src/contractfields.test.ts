@@ -32,7 +32,11 @@ const contract = (
   shape,
   ...(modelName ? { model: `db:${modelName}`, mapping: 'convention' as const } : {}),
 });
-const f = (name: string, kind: 'string' | 'number' | 'boolean' | 'date', optional = false) => ({
+const f = (
+  name: string,
+  kind: 'string' | 'number' | 'boolean' | 'date' | 'other',
+  optional = false,
+) => ({
   name,
   kind,
   optional,
@@ -83,6 +87,11 @@ describe('contract fields section', () => {
       'name:null',
     ]);
     expect(p?.modelOnly.map((m) => m.name)).toEqual(['secret']);
+  });
+
+  it('does not judge the nullability of a field whose schema it cannot read', () => {
+    const [p] = pairings(withData([user, contract('userSchema', 'User', [f('name', 'other')])]));
+    expect(p?.rows.map((r) => `${r.field.name}:${r.status}`)).toEqual(['name:ok']);
   });
 
   it('summarises the counts and lists only the differences', () => {

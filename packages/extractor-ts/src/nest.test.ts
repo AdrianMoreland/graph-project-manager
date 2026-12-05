@@ -162,6 +162,36 @@ describe('nest module extractor', () => {
     ]);
   });
 
+  it('reads DTOs built with a configured wrapper around createZodDto', async () => {
+    const root = project({
+      'src/dto.ts': [
+        "import { createDto } from './dto-generator';",
+        "import { loginSchema } from './schemas';",
+        "export class LoginDto extends createDto(loginSchema, 'LoginDto') {}",
+      ].join('\n'),
+      'src/auth.controller.ts': [
+        "import { Body, Controller, Post } from '@nestjs/common';",
+        "import { LoginDto } from './dto';",
+        "@Controller('auth')",
+        'export class AuthController {',
+        "  @Post('login') login(@Body() body: LoginDto) { return body; }",
+        '}',
+      ].join('\n'),
+      'src/app.module.ts': [
+        "import { Module } from '@nestjs/common';",
+        "import { AuthController } from './auth.controller';",
+        '@Module({ controllers: [AuthController] })',
+        'export class AppModule {}',
+      ].join('\n'),
+    });
+    const dtos = async (dtoFactories?: string[]) =>
+      (await nestExtractor.extract({ root, exclude: [], dtoFactories })).entities.filter(
+        (e) => e.type === 'dto',
+      );
+    expect(await dtos()).toEqual([]);
+    expect(await dtos(['createDto'])).toMatchObject([{ name: 'LoginDto', schema: 'loginSchema' }]);
+  });
+
   it('ends up in a valid snapshot with a stable content hash', async () => {
     const meta = { commit: 'c', dirty: false, createdAt: 't', toolVersion: '0' };
     const build = async () =>

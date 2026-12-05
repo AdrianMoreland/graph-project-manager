@@ -65,14 +65,28 @@ const KINDS = new Map<string, ContractField['kind']>([
   ['record', 'record'],
 ]);
 
+/** The method names called on a named schema, as in `StatusEnum.nullable().optional()`; undefined otherwise. */
+function refChain(node: ts.Expression): string[] | undefined {
+  const names: string[] = [];
+  let current: ts.Expression = node;
+  for (;;) {
+    if (ts.isCallExpression(current) && ts.isPropertyAccessExpression(current.expression)) {
+      names.unshift(current.expression.name.text);
+      current = current.expression.expression;
+    } else if (ts.isParenthesizedExpression(current)) {
+      current = current.expression;
+    } else return ts.isIdentifier(current) && current.text !== 'z' ? names : undefined;
+  }
+}
+
 function fieldOf(name: string, value: ts.Expression): ContractField {
-  if (ts.isIdentifier(value)) return { name, kind: 'ref', optional: false, nullable: false };
-  const steps = chain(value) ?? [];
-  const names = steps.map((s) => s.name);
+  const ref = refChain(value);
+  const steps = ref ? [] : (chain(value) ?? []);
+  const names = ref ?? steps.map((s) => s.name);
   const first = names.find((n) => n !== 'coerce');
   return {
     name,
-    kind: (first && KINDS.get(first)) || 'other',
+    kind: ref ? 'ref' : (first && KINDS.get(first)) || 'other',
     optional: names.some((n) => ['optional', 'default', 'nullish', 'catch'].includes(n)),
     nullable: names.some((n) => ['nullable', 'nullish'].includes(n)),
   };

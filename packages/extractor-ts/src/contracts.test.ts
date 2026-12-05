@@ -73,13 +73,16 @@ describe('endpoint to contract wiring', () => {
       expect(by(none)?.mapping).toBeUndefined();
     }
     expect(
-      by('accountSchema')?.shape?.map((f) => `${f.name}:${f.kind}${f.optional ? '?' : ''}`),
+      by('accountSchema')?.shape?.map(
+        (f) => `${f.name}:${f.kind}${f.optional ? '?' : ''}${f.nullable ? ' | null' : ''}`,
+      ),
     ).toEqual([
       'active:boolean',
       'balance:string',
       'extra:string',
       'id:number',
       'nickname:string?',
+      'owner:ref? | null',
     ]);
     expect(by('spreadSchema')?.shape).toBeUndefined();
   });

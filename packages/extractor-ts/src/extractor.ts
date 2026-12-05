@@ -9,6 +9,8 @@ export interface ExtractorContext {
   known?: readonly Entity[];
   /** `contracts.models` of `gpm.config.json`: contract schema name to Prisma model name. */
   contractModels?: Readonly<Record<string, string>>;
+  /** `contracts.factories` of `gpm.config.json`: the project's wrappers around `createZodDto`. */
+  dtoFactories?: readonly string[];
 }
 
 /** What an additional extractor adds to the TypeScript import graph. */
