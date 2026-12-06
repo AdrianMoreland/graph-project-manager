@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · M12 done (verification states in the viewer and CI) · next: to be chosen from M9, M15, M13 · open: M5.5 · deliberately deferred: interactive explorer (M13), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · M12 done (verification states in the viewer and CI) · M9 done (suppressions with expiry, SARIF export and code-scanning upload) · next: to be chosen from M15, M13 · open: M5.5 · deliberately deferred: interactive explorer (M13), M8, M11, M15 outlines
 
 ## How to read this
 
@@ -753,11 +753,11 @@ detail: full
   - depends: M9.2
   - accept: adding twice renews in place; an unknown finding exits 2; an expiry beyond a year is refused
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M9.5** `gpm check --sarif <file>`: SARIF 2.1.0 with rules, locations, partial fingerprints, baseline state and accepted suppressions · P1 · M
+- [x] **M9.5** `gpm check --sarif <file>`: SARIF 2.1.0 with rules, locations, partial fingerprints, baseline state and accepted suppressions · P1 · M
   - depends: M9.3
   - accept: output matches the mapping in ADR 0007 and passes a structural check of the SARIF 2.1.0 fields GitHub reads
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M9.6** Action input `sarif-upload` writes and uploads SARIF to code scanning; documented with the needed permission · P2 · S
+- [x] **M9.6** Action input `sarif-upload` writes and uploads SARIF to code scanning; documented with the needed permission · P2 · S
   - depends: M9.5
   - accept: off by default; when on, the upload step runs even when the gate fails
   - verify: cmd `pnpm test:action`

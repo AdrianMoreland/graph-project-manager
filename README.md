@@ -21,7 +21,24 @@ pnpm gpm report .        # write .gpm/report/index.html (open it in a browser)
 pnpm gpm hook install    # keep the report current after every commit
 pnpm gpm baseline update # accept today's findings (commit gpm.baseline.json)
 pnpm gpm check           # exit 1 on findings that are not in the baseline (use in CI)
+pnpm gpm suppress <finding-id> --reason "..." --expires 2027-03-01
+                         # accept one finding on purpose until a date (commit gpm.suppressions.json)
+pnpm gpm check --sarif gpm.sarif  # also write SARIF 2.1.0 for code scanning
 pnpm gpm serve           # roadmap viewer at http://127.0.0.1:4747
+```
+
+## In GitHub Actions
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write    # the summary comment
+  security-events: write  # only with sarif-upload
+steps:
+  - uses: actions/checkout@v4
+  - uses: AdrianMoreland/graph-project-manager/action@main
+    with:
+      sarif-upload: 'true'  # optional: findings in code scanning; private repos need GitHub Advanced Security
 ```
 
 ## Licence

@@ -1,71 +1,19 @@
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import {
-  MAX_SUPPRESSION_DAYS,
-  daysBetween,
-  isoDate,
-  suppressionsFile,
-  type Suppression,
-  type SuppressionsFile,
-} from '@gpm/model';
+import { MAX_SUPPRESSION_DAYS, daysBetween, isoDate, type Suppression } from '@gpm/model';
 import type { Io } from './io.js';
 import { KNIP_OPTION, analyzeRepository, readKnipFindings } from './scan.js';
 import { scanForVerdict } from './baseline.js';
+import {
+  SUPPRESSIONS_FILE,
+  addDays,
+  readSuppressionsFile,
+  todayOf,
+  writeSuppressionsFile,
+} from './suppressions-file.js';
 
-export const SUPPRESSIONS_FILE = 'gpm.suppressions.json';
 const DEFAULT_DAYS = 90;
-
-export type SuppressionsRead =
-  | { kind: 'ok'; file: SuppressionsFile }
-  | { kind: 'missing' }
-  | { kind: 'invalid'; reason: string };
-
-/** Today as `YYYY-MM-DD` in UTC; tests pass their own day through `io.today`. */
-export function todayOf(io: Io): string {
-  return io.today?.() ?? new Date().toISOString().slice(0, 10);
-}
-
-function addDays(day: string, days: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-}
-
-/** Reads `gpm.suppressions.json`. A damaged file is an error: guessing could hide or unhide findings. */
-export function readSuppressionsFile(root: string): SuppressionsRead {
-  const path = join(root, SUPPRESSIONS_FILE);
-  if (!existsSync(path)) return { kind: 'missing' };
-  let json: unknown;
-  try {
-    json = JSON.parse(readFileSync(path, 'utf8'));
-  } catch {
-    return { kind: 'invalid', reason: `${SUPPRESSIONS_FILE} is not valid JSON` };
-  }
-  const parsed = suppressionsFile.safeParse(json);
-  if (!parsed.success) {
-    const issue = parsed.error.issues[0];
-    const where = issue ? issue.path.join('.') : '';
-    return {
-      kind: 'invalid',
-      reason: `${SUPPRESSIONS_FILE} is invalid${where ? ` at ${where}` : ''}: ${issue?.message ?? 'unknown problem'}`,
-    };
-  }
-  return { kind: 'ok', file: parsed.data };
-}
-
-/** Sorted by rule, then fingerprint, so the file diffs cleanly. */
-export function writeSuppressionsFile(root: string, file: SuppressionsFile): void {
-  const sorted: SuppressionsFile = {
-    schemaVersion: 1,
-    suppressions: [...file.suppressions].sort(
-      (a, b) => a.ruleId.localeCompare(b.ruleId) || a.fingerprint.localeCompare(b.fingerprint),
-    ),
-  };
-  const path = join(root, SUPPRESSIONS_FILE);
-  const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(suppressionsFile.parse(sorted), null, 2)}\n`);
-  renameSync(temp, path);
-}
 
 function gitUserName(cwd: string): Promise<string | undefined> {
   return new Promise((done) => {

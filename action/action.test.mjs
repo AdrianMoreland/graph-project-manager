@@ -119,6 +119,18 @@ describe('run.mjs', () => {
     assert.match(markdown, /could not compare with the baseline/);
   });
 
+  it('writes SARIF and names it as an output only when sarif-upload is on', () => {
+    const on = run(undefined, { GPM_SARIF: 'true' });
+    const outputs = readFileSync(join(on.dir, 'github-output'), 'utf8');
+    const file = join(on.dir, 'out', 'gpm.sarif');
+    assert.ok(outputs.includes(`sarif=${file}`));
+    assert.equal(JSON.parse(readFileSync(file, 'utf8')).version, '2.1.0');
+
+    const off = run();
+    assert.ok(!readFileSync(join(off.dir, 'github-output'), 'utf8').includes('sarif='));
+    assert.ok(!existsSync(join(off.dir, 'out', 'gpm.sarif')));
+  });
+
   it('passes on a clean repository, writes the report path and a one-line comment', () => {
     const { dir, repo, result } = run();
     // Give it a baseline: accept the clean state.

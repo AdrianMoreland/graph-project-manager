@@ -16,6 +16,9 @@ inputs:
   cache-base:
     description: On the default branch, cache the snapshot; on pull requests, diff against the cached one (falls back to the baseline).
     default: 'true'
+  sarif-upload:
+    description: Also write SARIF and upload it to GitHub code scanning (needs security-events write permission; private repositories need GitHub Advanced Security).
+    default: 'false'
   github-token:
     description: Token used to post the comment.
     default: ${{ github.token }}
@@ -26,6 +29,9 @@ outputs:
   exit-code:
     description: The gate's result, 0 (pass), 1 (new findings) or 2 (no verdict).
     value: ${{ steps.run.outputs.exit-code }}
+  sarif:
+    description: Path of the SARIF file on the runner, when sarif-upload is on and the gate gave a verdict.
+    value: ${{ steps.run.outputs.sarif }}
 runs:
   using: composite
   steps:
@@ -55,6 +61,7 @@ runs:
         GPM_FAIL_ON: ${{ inputs.fail-on }}
         GPM_KNIP: ${{ inputs.knip-report }}
         GPM_COMMENT: ${{ inputs.comment }}
+        GPM_SARIF: ${{ inputs.sarif-upload }}
         GPM_BASE_SNAPSHOT: ${{ inputs.cache-base == 'true' && startsWith(github.event_name, 'pull_request') && format('{0}/gpm-base/latest.json', runner.temp) || '' }}
         GPM_SAVE_SNAPSHOT: ${{ inputs.cache-base == 'true' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch && format('{0}/gpm-base/latest.json', runner.temp) || '' }}
         GPM_OUT: ${{ runner.temp }}/gpm
@@ -66,6 +73,13 @@ runs:
       with:
         path: ${{ runner.temp }}/gpm-base/latest.json
         key: gpm-main-${{ github.sha }}
+    # Runs even when the gate failed, so the failing findings show up in code scanning.
+    - name: Upload SARIF to code scanning
+      if: always() && inputs.sarif-upload == 'true' && steps.run.outputs.sarif != ''
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.run.outputs.sarif }}
+        category: gpm
     - name: Upload the report
       if: always()
       uses: actions/upload-artifact@v6

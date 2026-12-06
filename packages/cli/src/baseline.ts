@@ -1,10 +1,12 @@
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { compareToBaseline, createBaseline, reviewSuppressions } from '@gpm/analysis';
 import { baselineFile, type BaselineFile, type Finding, type Snapshot } from '@gpm/model';
 import type { Io } from './io.js';
-import { SUPPRESSIONS_FILE, readSuppressionsFile, todayOf } from './suppress.js';
+import { toSarif } from './sarif.js';
+import { SUPPRESSIONS_FILE, readSuppressionsFile, todayOf } from './suppressions-file.js';
+import { getVersion } from './version.js';
 import {
   KNIP_OPTION,
   OUT_OPTION,
@@ -161,13 +163,14 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
       options: {
         'fail-on': { type: 'string' },
         json: { type: 'boolean' },
+        sarif: { type: 'string' },
         ...OUT_OPTION,
         ...KNIP_OPTION,
       },
     }));
   } catch (error) {
     io.err(
-      `${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm check [path] [--fail-on error|warning] [--json]\n`,
+      `${error instanceof Error ? error.message : 'Bad arguments'}\nUsage: gpm check [path] [--fail-on error|warning] [--json] [--sarif file]\n`,
     );
     return 2;
   }
@@ -208,6 +211,20 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
   // The gate: new findings without an active suppression, and every finding whose suppression expired.
   const failing = review.gate.filter((f) => RANK[f.severity] >= RANK[failOn]);
   const exitCode = failing.length > 0 ? 1 : 0;
+
+  if (values.sarif) {
+    const sarifPath = resolve(io.cwd(), values.sarif);
+    const sarif = toSarif({
+      version: getVersion(),
+      findings: [...comparison.new, ...comparison.existing],
+      newFingerprints: hasBaseline ? new Set(comparison.new.map((f) => f.fingerprint)) : undefined,
+      active: new Map(review.active.map((a) => [a.finding.fingerprint, a.suppression])),
+      expired: new Map(review.expired.map((e) => [e.finding.fingerprint, e.suppression])),
+    });
+    mkdirSync(dirname(sarifPath), { recursive: true });
+    writeFileSync(sarifPath, `${JSON.stringify(sarif, null, 2)}\n`);
+    if (!values.json) io.out(`SARIF written: ${values.sarif}\n`);
+  }
 
   if (values.json) {
     const brief = (f: Finding) => ({

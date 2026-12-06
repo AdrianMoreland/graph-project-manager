@@ -167,3 +167,60 @@ describe('gpm check with suppressions', () => {
     expect(err).toContain('at most 365 days');
   });
 });
+
+describe('gpm check --sarif', () => {
+  type SarifResult = {
+    ruleId: string;
+    ruleIndex: number;
+    level: string;
+    locations: {
+      physicalLocation: { artifactLocation: { uri: string }; region: { startLine: number } };
+    }[];
+    partialFingerprints: Record<string, string>;
+    baselineState?: string;
+    suppressions?: { kind: string; status: string; justification: string }[];
+  };
+  type Sarif = {
+    version: string;
+    runs: { tool: { driver: { name: string; rules: { id: string }[] } }; results: SarifResult[] }[];
+  };
+  const sarif = () => JSON.parse(readFileSync(join(dir, 'out', 'gpm.sarif'), 'utf8')) as Sarif;
+
+  it('writes SARIF 2.1.0 with rules, locations and fingerprints, even when the gate fails', async () => {
+    const { code, out } = await run(['check', '--sarif', 'out/gpm.sarif']);
+    expect(code).toBe(1);
+    expect(out).toContain('SARIF written: out/gpm.sarif');
+    const s = sarif();
+    expect(s.version).toBe('2.1.0');
+    const run0 = s.runs[0]!;
+    expect(run0.tool.driver.name).toBe('gpm');
+    expect(run0.tool.driver.rules.map((r) => r.id)).toEqual(['cycles/file', 'cycles/package']);
+    expect(run0.results).toHaveLength(2);
+    for (const r of run0.results) {
+      expect(run0.tool.driver.rules[r.ruleIndex]!.id).toBe(r.ruleId);
+      expect(r.level).toBe('error');
+      expect(r.locations[0]!.physicalLocation.region.startLine).toBeGreaterThan(0);
+      expect(r.locations[0]!.physicalLocation.artifactLocation.uri).not.toMatch(/^\//);
+      expect(r.partialFingerprints['gpmFingerprint/v1']).toBeTruthy();
+      expect(r.baselineState).toBeUndefined(); // no baseline yet
+    }
+  });
+
+  it('marks baseline state and accepted suppressions', async () => {
+    await run(['scan']);
+    await run(['baseline', 'update']);
+    const [first] = (
+      JSON.parse(readFileSync(join(dir, 'gpm.baseline.json'), 'utf8')) as {
+        findings: { fingerprint: string }[];
+      }
+    ).findings;
+    await run(['suppress', first!.fingerprint, '--reason', 'planned split', '--by', 'Ada']);
+    expect((await run(['check', '--sarif', 'out/gpm.sarif'])).code).toBe(0);
+    const results = sarif().runs[0]!.results;
+    expect(results.every((r) => r.baselineState === 'unchanged')).toBe(true);
+    const suppressed = results.filter((r) => r.suppressions);
+    expect(suppressed).toHaveLength(1);
+    expect(suppressed[0]!.suppressions![0]).toMatchObject({ kind: 'external', status: 'accepted' });
+    expect(suppressed[0]!.suppressions![0]!.justification).toContain('planned split');
+  });
+});
