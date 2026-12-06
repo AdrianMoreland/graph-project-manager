@@ -3,6 +3,7 @@ import { request, type IncomingMessage } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { analysisStatus, docResponse, roadmapResponse } from '@gpm/model';
+import { readRepoState } from '@gpm/roadmap';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startServer, type ServerHandle } from './server.js';
 
@@ -258,5 +259,65 @@ describe('live reload', () => {
     });
     expect(received).toContain('event: roadmap-changed');
     writeFileSync(join(dir, 'roadmap.md'), ROADMAP);
+  });
+});
+
+describe('verification in the roadmap response', () => {
+  const resultsPath = () => join(dir, '.gpm', 'verification.json');
+  const fetchVerification = async () =>
+    roadmapResponse.parse(JSON.parse((await raw(handle.port, '/api/roadmap')).body)).verification;
+
+  it('reports verification as missing before gpm verify has run', async () => {
+    rmSync(resultsPath(), { force: true });
+    const v = await fetchVerification();
+    expect(v.source).toBe('missing');
+    expect(v.tasks).toEqual([
+      {
+        taskId: 'M1.1',
+        state: 'declared',
+        checks: [{ check: { kind: 'file', path: 'roadmap.md' }, fresh: false }],
+      },
+    ]);
+  });
+
+  it('derives the state from stored results and the current tree', async () => {
+    const repo = await readRepoState(dir);
+    mkdirSync(join(dir, '.gpm'), { recursive: true });
+    writeFileSync(
+      resultsPath(),
+      JSON.stringify({
+        schemaVersion: 1,
+        results: [
+          {
+            taskId: 'M1.1',
+            check: { kind: 'file', path: 'roadmap.md' },
+            status: 'passed',
+            exitCode: null,
+            timedOut: false,
+            durationMs: 1,
+            outputTail: '',
+            head: repo.head,
+            treeFingerprint: repo.treeFingerprint,
+            at: '2026-12-06T12:00:00.000Z',
+          },
+        ],
+      }),
+    );
+    const v = await fetchVerification();
+    expect(v.source).toBe('present');
+    // M1.1 is not ticked, so passing checks make it a suggestion, not Verified.
+    expect(v.tasks[0]?.state).toBe('verify-ready');
+    expect(v.tasks[0]?.checks[0]?.fresh).toBe(true);
+    rmSync(resultsPath());
+  });
+
+  it('reports an unusable results file instead of guessing', async () => {
+    mkdirSync(join(dir, '.gpm'), { recursive: true });
+    writeFileSync(resultsPath(), 'not json');
+    const v = await fetchVerification();
+    expect(v.source).toBe('invalid');
+    expect(v.reason).toMatch(/not valid JSON/);
+    expect(v.tasks[0]?.state).toBe('declared');
+    rmSync(resultsPath());
   });
 });

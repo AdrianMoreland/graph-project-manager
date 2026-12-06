@@ -16,7 +16,6 @@ export {
   roadmap,
   roadmapOverview,
   roadmapRef,
-  roadmapResponse,
   task,
   taskId,
   taskSize,
@@ -33,12 +32,30 @@ export type {
   RoadmapDecision,
   RoadmapMilestone,
   RoadmapOverview,
-  RoadmapResponse,
   RoadmapTask,
   VerifySpec,
 } from './roadmap.js';
-export { checkKey, checkResult, checkStatus, taskState, verificationFile } from './verification.js';
-export type { CheckResult, CheckStatus, TaskState, VerificationFile } from './verification.js';
+export {
+  checkEvidence,
+  checkKey,
+  checkResult,
+  checkStatus,
+  taskState,
+  taskVerification,
+  verificationFile,
+  verificationView,
+} from './verification.js';
+export type {
+  CheckEvidence,
+  CheckResult,
+  CheckStatus,
+  TaskState,
+  TaskVerification,
+  VerificationFile,
+  VerificationView,
+} from './verification.js';
+export { roadmapResponse } from './roadmap-response.js';
+export type { RoadmapResponse } from './roadmap-response.js';
 export {
   assurance,
   canonicalJson,

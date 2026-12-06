@@ -5,9 +5,9 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { fixtureResponse } from '../test-fixtures.js';
+import { fixtureResponse, fixtureWithResult } from '../test-fixtures.js';
 import { OverviewView } from './overview.js';
 import type { RoadmapResponse } from '@gpm/model';
 
@@ -114,5 +114,39 @@ describe('OverviewView', () => {
     );
     expect(screen.getByRole('heading', { name: /1 error, 1 warning in roadmap\.md/ })).toBeTruthy();
     expect(screen.getByText(/missing-accept/)).toBeTruthy();
+  });
+
+  it('says every task is declared only before gpm verify has run', async () => {
+    await renderView(fixtureResponse());
+    expect(within(section('Verification')).getByText(/No results yet/)).toBeTruthy();
+  });
+
+  it('counts tasks per verification state and filters by one', async () => {
+    await renderView(fixtureWithResult('failed', 'failed', true));
+    const v = within(section('Verification'));
+    const failed = v.getByRole('button', { name: 'Failed: 1' });
+    expect(v.getByRole('button', { name: 'Declared only: 1' })).toBeTruthy();
+    expect(v.queryByRole('list')).toBeNull();
+    fireEvent.click(failed);
+    expect(failed.getAttribute('aria-pressed')).toBe('true');
+    const list = v.getByRole('list', { name: 'Failed tasks' });
+    expect(within(list).getByText('M0.1')).toBeTruthy();
+    fireEvent.click(failed);
+    expect(v.queryByRole('list')).toBeNull();
+  });
+
+  it('badges tasks with evidence in the milestone list, not declared-only ones', async () => {
+    await renderView(fixtureWithResult('stale', 'passed', false));
+    const rows = within(section('Milestones')).getAllByRole('listitem');
+    const row = (id: string) => rows.find((r) => r.textContent?.startsWith(id)) as HTMLElement;
+    expect(within(row('M0.1')).getByText('Stale')).toBeTruthy();
+    expect(within(row('M0.2')).queryByText('Declared only')).toBeNull();
+  });
+
+  it('warns when the results file cannot be used', async () => {
+    await renderView(
+      fixtureResponse({ verification: { source: 'invalid', reason: 'bad JSON', tasks: [] } }),
+    );
+    expect(within(section('Verification')).getByText(/cannot be used: bad JSON/)).toBeTruthy();
   });
 });

@@ -1,7 +1,7 @@
-import { taskState, type CheckResult, type VerifySpec } from '@gpm/model';
+import { taskState, verificationView, type CheckResult, type VerifySpec } from '@gpm/model';
 import { describe, expect, it } from 'vitest';
 import type { RepoState } from './repo-state.js';
-import { deriveTaskState } from './task-state.js';
+import { deriveTaskState, deriveVerification } from './task-state.js';
 
 const NOW: RepoState = { head: 'abc123', treeFingerprint: 'fp-now' };
 const OLD: RepoState = { head: 'abc123', treeFingerprint: 'fp-before-edit' };
@@ -112,12 +112,42 @@ describe('deriveTaskState rules', () => {
 
   it('lists every verify line in order, with no result for checks never run', () => {
     const v = deriveTaskState(task(false), [result(DOC, 'passed')], NOW);
-    expect(v.checks.map((c) => c.spec)).toEqual([TEST, DOC]);
-    expect(v.checks[0]).toEqual({ spec: TEST, fresh: false });
+    expect(v.checks.map((c) => c.check)).toEqual([TEST, DOC]);
+    expect(v.checks[0]).toEqual({ check: TEST, fresh: false });
   });
 
   it('only returns states the model defines', () => {
     const v = deriveTaskState(task(true), [], NOW);
     expect(taskState.safeParse(v.state).success).toBe(true);
+  });
+});
+
+describe('deriveVerification', () => {
+  const tasks = [task(true), { id: 'M1.2', done: false, verify: [] }];
+
+  it('leaves every task declared when gpm verify has not run', () => {
+    const v = deriveVerification(tasks, { kind: 'missing' });
+    expect(v.source).toBe('missing');
+    expect(v.tasks.map((t) => t.state)).toEqual(['declared', 'declared']);
+  });
+
+  it('reports an unusable results file and does not guess', () => {
+    const v = deriveVerification(tasks, { kind: 'invalid', reason: 'bad json' });
+    expect(v).toMatchObject({ source: 'invalid', reason: 'bad json' });
+    expect(v.tasks.every((t) => t.state === 'declared')).toBe(true);
+  });
+
+  it('derives each task from the results file and the current repository', () => {
+    const file = {
+      schemaVersion: 1 as const,
+      results: [result(TEST, 'passed'), result(DOC, 'passed')],
+    };
+    const v = deriveVerification(tasks, { kind: 'ok', file }, NOW);
+    expect(v.source).toBe('present');
+    expect(v.tasks.map((t) => [t.taskId, t.state])).toEqual([
+      ['M1.1', 'verified'],
+      ['M1.2', 'declared'],
+    ]);
+    expect(verificationView.safeParse(v).success).toBe(true);
   });
 });

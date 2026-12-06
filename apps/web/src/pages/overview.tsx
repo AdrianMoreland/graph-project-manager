@@ -1,9 +1,17 @@
-import type { RoadmapResponse } from '@gpm/model';
+import type { RoadmapResponse, TaskState } from '@gpm/model';
+import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { AnalysisPanel } from '../components/analysis-panel.js';
+import { VerificationBadge } from '../components/verification-badge.js';
 import { indexRoadmap } from '../lib/index-roadmap.js';
 import { Inline } from '../lib/inline.js';
-import { MILESTONE_STATUS_LABEL, taskStateLabel } from '../lib/labels.js';
+import {
+  MILESTONE_STATUS_LABEL,
+  VERIFICATION_LABEL,
+  VERIFICATION_ORDER,
+  taskStateLabel,
+} from '../lib/labels.js';
+import { indexVerification } from '../lib/verification.js';
 import { useRoadmap } from '../roadmap-context.js';
 
 function TaskLink({ id, title }: { id: string; title?: string | undefined }) {
@@ -20,10 +28,70 @@ function TaskLink({ id, title }: { id: string; title?: string | undefined }) {
   );
 }
 
+/** Counts per verification state; choosing one lists its tasks. */
+function VerificationSummary({ data }: { data: RoadmapResponse }) {
+  const [filter, setFilter] = useState<TaskState | undefined>(undefined);
+  const index = indexRoadmap(data);
+  const { source, reason, tasks } = data.verification;
+  const counts = new Map<TaskState, number>();
+  for (const t of tasks) counts.set(t.state, (counts.get(t.state) ?? 0) + 1);
+  const shown = filter ? tasks.filter((t) => t.state === filter) : [];
+
+  return (
+    <section aria-labelledby="verification">
+      <h2 id="verification">Verification</h2>
+      {source === 'missing' ? (
+        <p className="note">
+          No results yet: every task is Declared only until <code>gpm verify</code> runs in a
+          terminal.
+        </p>
+      ) : null}
+      {source === 'invalid' ? (
+        <p className="callout" role="note">
+          The results file cannot be used: {reason ?? 'unknown reason'}. Every task is shown as
+          Declared only.
+        </p>
+      ) : null}
+      <div className="filters" role="group" aria-label="Filter tasks by verification state">
+        {VERIFICATION_ORDER.map((state) => (
+          <button
+            key={state}
+            type="button"
+            aria-pressed={filter === state}
+            onClick={() => setFilter(filter === state ? undefined : state)}
+          >
+            {VERIFICATION_LABEL[state].text}: {counts.get(state) ?? 0}
+          </button>
+        ))}
+      </div>
+      {filter ? (
+        shown.length === 0 ? (
+          <p>No task is {VERIFICATION_LABEL[filter].text.toLowerCase()}.</p>
+        ) : (
+          <ul aria-label={`${VERIFICATION_LABEL[filter].text} tasks`}>
+            {shown.map((t) => (
+              <li key={t.taskId}>
+                <TaskLink id={t.taskId} title={index.tasks.get(t.taskId)?.title} />
+                <VerificationBadge state={t.state} />
+              </li>
+            ))}
+          </ul>
+        )
+      ) : null}
+    </section>
+  );
+}
+
 /** Pure view of a roadmap response; the page below supplies it from context. */
 export function OverviewView({ data }: { data: RoadmapResponse }) {
   const { overview, roadmap, lint } = data;
   const index = indexRoadmap(data);
+  const verification = indexVerification(data);
+  /** Badge in task lists only when there is evidence; Declared only is the default. */
+  const badge = (id: string) => {
+    const state = verification.get(id)?.state;
+    return state && state !== 'declared' ? <VerificationBadge state={state} /> : null;
+  };
   const current = overview.currentMilestoneId
     ? index.milestones.get(overview.currentMilestoneId)
     : undefined;
@@ -35,8 +103,8 @@ export function OverviewView({ data }: { data: RoadmapResponse }) {
     <>
       <h1>Roadmap</h1>
       <p className="note">
-        Progress shown here is <em>declared</em> (checkboxes in <code>{data.file}</code>). Verified
-        progress arrives with <code>gpm verify</code>.
+        Progress counts are <em>declared</em> (checkboxes in <code>{data.file}</code>). Verified
+        progress is evidence from <code>gpm verify</code>, shown per task.
       </p>
 
       {lint.length > 0 && (
@@ -147,6 +215,8 @@ export function OverviewView({ data }: { data: RoadmapResponse }) {
             )}
           </section>
 
+          <VerificationSummary data={data} />
+
           <section aria-labelledby="milestones">
             <h2 id="milestones">Milestones</h2>
             <ul className="plain">
@@ -171,6 +241,7 @@ export function OverviewView({ data }: { data: RoadmapResponse }) {
                           <li key={t.id}>
                             <TaskLink id={t.id} title={t.title} />
                             <span className="tag">{taskStateLabel(t)}</span>
+                            {badge(t.id)}
                           </li>
                         ))}
                       </ul>

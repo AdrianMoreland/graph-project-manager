@@ -6,8 +6,7 @@ export { runCheck, DEFAULT_TIMEOUT_MS, OUTPUT_TAIL_CHARS } from './run-check.js'
 export type { CheckOutcome, RunOptions } from './run-check.js';
 export { readRepoState } from './repo-state.js';
 export type { RepoState } from './repo-state.js';
-export { deriveTaskState } from './task-state.js';
-export type { CheckEvidence, TaskVerification } from './task-state.js';
+export { deriveTaskState, deriveVerification } from './task-state.js';
 export {
   VERIFICATION_PATH,
   buildResult,

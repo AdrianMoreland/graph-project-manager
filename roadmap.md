@@ -821,7 +821,11 @@ detail: outline
   - accept: `deriveTaskState` returns declared, failed, stale, verified and verify-ready from one fixture each; the rule is written in ADR 0003 and roadmap-integration
   - verify: cmd `pnpm --filter @gpm/roadmap test`
   - docs: docs/architecture/roadmap-integration.md
-- [ ] **M12.2** Roadmap viewer: state badges, filter by state, per-check results · P2 · S
+- [x] **M12.2** Roadmap viewer: state badges, filter by state, per-check results · P2 · S
+  - depends: M12.1
+  - accept: every state renders with its own word, symbol and border, not colour alone; the overview counts and filters tasks by state; the task page shows each check's latest result, its age and output; the server only reads `.gpm/verification.json`
+  - verify: cmd `pnpm --filter @gpm/web test`
+  - verify: cmd `pnpm --filter @gpm/cli test`
 - [ ] **M12.3** Add real `verify:` checks to completed tasks and run them in CI · P2 · S
 
 ### M13: Interactive explorer

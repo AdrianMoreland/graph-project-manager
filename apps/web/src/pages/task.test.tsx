@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fixtureResponse } from '../test-fixtures.js';
+import { fixtureResponse, fixtureWithResult } from '../test-fixtures.js';
 import { TaskView } from './task.js';
 
 afterEach(() => {
@@ -47,12 +47,12 @@ describe('TaskView', () => {
     expect(screen.getByText(/M0 Skeleton/)).toBeTruthy();
   });
 
-  it('shows acceptance criteria and lists verification checks as not run', async () => {
+  it('shows acceptance criteria and says checks have no results yet', async () => {
     await renderTask(fixtureResponse(), 'M0.1');
     expect(section('Acceptance criteria').getByText('install succeeds')).toBeTruthy();
     const checks = section('Verification checks');
     expect(checks.getByText('pnpm install --frozen-lockfile')).toBeTruthy();
-    expect(checks.getByText(/not run/)).toBeTruthy();
+    expect(checks.getByText(/No results yet/)).toBeTruthy();
   });
 
   it('says a task without checks cannot be verified', async () => {
@@ -130,5 +130,30 @@ describe('TaskView', () => {
     details.open = true;
     fireEvent(details, new Event('toggle'));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('404'));
+  });
+
+  it('shows a failed check with its exit code and output', async () => {
+    await renderTask(
+      fixtureWithResult('failed', 'failed', true, 'ERR_PNPM_OUTDATED_LOCKFILE'),
+      'M0.1',
+    );
+    expect(screen.getAllByText('Failed').length).toBeGreaterThan(0);
+    const checks = section('Verification checks');
+    expect(checks.getByText(/Last run failed, exit code 1, 1234 ms/)).toBeTruthy();
+    expect(checks.getByText('ERR_PNPM_OUTDATED_LOCKFILE')).toBeTruthy();
+  });
+
+  it('marks a passing check that ran against an older tree as out of date', async () => {
+    await renderTask(fixtureWithResult('stale', 'passed', false), 'M0.1');
+    expect(screen.getByText('Stale')).toBeTruthy();
+    expect(section('Verification checks').getByText(/Out of date/)).toBeTruthy();
+  });
+
+  it('shows Verified when every check passed against the current tree', async () => {
+    await renderTask(fixtureWithResult('verified', 'passed', true), 'M0.1');
+    expect(screen.getByText('Verified')).toBeTruthy();
+    expect(
+      section('Verification checks').getByText(/current commit and working tree/),
+    ).toBeTruthy();
   });
 });

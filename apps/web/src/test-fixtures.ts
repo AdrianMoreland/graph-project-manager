@@ -1,4 +1,9 @@
-import { roadmapResponse, type RoadmapResponse } from '@gpm/model';
+import {
+  roadmapResponse,
+  type CheckResult,
+  type RoadmapResponse,
+  type TaskState,
+} from '@gpm/model';
 
 /**
  * Mirrors what the server derives for a small two-milestone roadmap:
@@ -94,5 +99,45 @@ export function fixtureResponse(overrides: Partial<RoadmapResponse> = {}): Roadm
     },
     lint: [],
     ...overrides,
+  });
+}
+
+/** The fixture with results from `gpm verify`: M0.1's one check ran with `status`, fresh or not. */
+export function fixtureWithResult(
+  state: TaskState,
+  status: CheckResult['status'],
+  fresh: boolean,
+  outputTail = '',
+): RoadmapResponse {
+  const check = { kind: 'cmd' as const, command: 'pnpm install --frozen-lockfile' };
+  return fixtureResponse({
+    verification: {
+      source: 'present',
+      tasks: [
+        {
+          taskId: 'M0.1',
+          state,
+          checks: [
+            {
+              check,
+              fresh,
+              result: {
+                taskId: 'M0.1',
+                check,
+                status,
+                exitCode: status === 'passed' ? 0 : 1,
+                timedOut: false,
+                durationMs: 1234,
+                outputTail,
+                head: 'abc',
+                treeFingerprint: 'fp',
+                at: '2026-12-06T12:00:00.000Z',
+              },
+            },
+          ],
+        },
+        { taskId: 'M0.2', state: 'declared', checks: [] },
+      ],
+    },
   });
 }

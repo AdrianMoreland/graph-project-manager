@@ -60,3 +60,31 @@ export type VerificationFile = z.infer<typeof verificationFile>;
 export const taskState = z.enum(['declared', 'failed', 'stale', 'verified', 'verify-ready']);
 
 export type TaskState = z.infer<typeof taskState>;
+
+/** One `verify:` line of a task with its latest result; `fresh` when it ran against the current tree. */
+export const checkEvidence = z.object({
+  check: verifySpec,
+  result: checkResult.optional(),
+  fresh: z.boolean(),
+});
+
+/** A task's derived state and the evidence behind it. */
+export const taskVerification = z.object({
+  taskId,
+  state: taskState,
+  checks: z.array(checkEvidence),
+});
+
+/**
+ * Verification as the viewer gets it. `missing`: `gpm verify` has not run here (every task is
+ * Declared only). `invalid`: the results file exists but cannot be used; `reason` says why.
+ */
+export const verificationView = z.object({
+  source: z.enum(['present', 'missing', 'invalid']),
+  reason: z.string().optional(),
+  tasks: z.array(taskVerification),
+});
+
+export type CheckEvidence = z.infer<typeof checkEvidence>;
+export type TaskVerification = z.infer<typeof taskVerification>;
+export type VerificationView = z.infer<typeof verificationView>;

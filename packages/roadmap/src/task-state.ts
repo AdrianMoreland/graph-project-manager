@@ -1,26 +1,14 @@
 import {
   checkKey,
+  type CheckEvidence,
   type CheckResult,
   type RoadmapTask,
   type TaskState,
-  type VerifySpec,
+  type TaskVerification,
+  type VerificationView,
 } from '@gpm/model';
 import type { RepoState } from './repo-state.js';
-
-/** One `verify:` line of a task with its latest recorded result, if any. */
-export interface CheckEvidence {
-  spec: VerifySpec;
-  /** Latest result for this exact check; undefined when it never ran. */
-  result?: CheckResult;
-  /** The result ran against the current HEAD and working tree. False when there is no result. */
-  fresh: boolean;
-}
-
-export interface TaskVerification {
-  taskId: string;
-  state: TaskState;
-  checks: CheckEvidence[];
-}
+import type { ReadOutcome } from './verification-file.js';
 
 const isFresh = (result: CheckResult, repo: RepoState) =>
   result.head === repo.head && result.treeFingerprint === repo.treeFingerprint;
@@ -40,9 +28,9 @@ export function deriveTaskState(
     if (r.taskId === task.id) latest.set(checkKey(r.check), r);
   }
 
-  const checks: CheckEvidence[] = task.verify.map((spec) => {
-    const result = latest.get(checkKey(spec));
-    return result ? { spec, result, fresh: isFresh(result, repo) } : { spec, fresh: false };
+  const checks: CheckEvidence[] = task.verify.map((check) => {
+    const result = latest.get(checkKey(check));
+    return result ? { check, result, fresh: isFresh(result, repo) } : { check, fresh: false };
   });
 
   return { taskId: task.id, state: stateOf(task.done, checks), checks };
@@ -54,4 +42,23 @@ function stateOf(done: boolean, checks: readonly CheckEvidence[]): TaskState {
   if (checks.some((c) => c.result?.status !== 'passed')) return 'declared';
   if (checks.some((c) => !c.fresh)) return 'stale';
   return done ? 'verified' : 'verify-ready';
+}
+
+/** Stands in for the repository when there are no results to compare against. */
+const NO_RESULTS_REPO: RepoState = { head: 'unknown', treeFingerprint: 'none' };
+
+/**
+ * Derives every task's state from the outcome of reading `.gpm/verification.json`. A missing or
+ * invalid file leaves every task Declared only; `repo` is only consulted when results exist.
+ */
+export function deriveVerification(
+  tasks: readonly Pick<RoadmapTask, 'id' | 'done' | 'verify'>[],
+  outcome: ReadOutcome,
+  repo: RepoState = NO_RESULTS_REPO,
+): VerificationView {
+  const results = outcome.kind === 'ok' ? outcome.file.results : [];
+  const derived = tasks.map((t) => deriveTaskState(t, results, repo));
+  if (outcome.kind === 'ok') return { source: 'present', tasks: derived };
+  if (outcome.kind === 'missing') return { source: 'missing', tasks: derived };
+  return { source: 'invalid', reason: outcome.reason, tasks: derived };
 }
