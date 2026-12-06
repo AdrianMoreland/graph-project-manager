@@ -162,7 +162,9 @@ export async function extract(options: ExtractOptions): Promise<Extraction> {
     return ctx;
   };
 
-  const classify = (specifier: string, containing: string, importer: WorkspacePackage): Target => {
+  const classify = (raw: string, containing: string, importer: WorkspacePackage): Target => {
+    // Bundler suffixes such as `./notes.md?raw` or `./worker.ts?worker` name the same file.
+    const specifier = raw.replace(/[?#].*$/, '');
     const name = packageNameOf(specifier);
     if (specifier.startsWith('node:') || BUILTINS.has(name)) return { kind: 'none' };
 
@@ -192,7 +194,11 @@ export async function extract(options: ExtractOptions): Promise<Extraction> {
     const relativeSpec = specifier.startsWith('.') || isAbsolute(specifier);
     if (relativeSpec) {
       // Assets such as CSS or images are not code; they exist but TypeScript cannot resolve them.
-      if (existsSync(resolve(dirname(join(root, containing)), specifier))) return { kind: 'none' };
+      const onDisk = resolve(dirname(join(root, containing)), specifier);
+      if (existsSync(onDisk)) {
+        const rel = toPosix(relative(root, onDisk));
+        return fileSet.has(rel) ? { kind: 'file', id: fileId(rel) } : { kind: 'none' };
+      }
       return { kind: 'unresolved', reason: 'relative import does not resolve to a file' };
     }
     const workspace = packageByName.get(name);
