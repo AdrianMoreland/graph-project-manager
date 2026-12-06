@@ -15,12 +15,23 @@ export function hookBlock(nodePath: string, cliPath: string): string {
   return `${BEGIN}\n( ${run} scan . && ${run} report . ) >/dev/null 2>&1 &\n${END}\n`;
 }
 
-/** Inserts or replaces our block, leaving every other line of an existing hook untouched. */
+/**
+ * Inserts or replaces our block, leaving every other line of an existing hook untouched. The block goes
+ * before a final top-level `exit`, so a hook ending in `exit 0` still runs it.
+ */
 export function withBlock(existing: string | undefined, block: string): string {
   if (existing === undefined || existing.trim() === '') return `#!/bin/sh\n${block}`;
   const cleaned = withoutBlock(existing);
   if (cleaned.trim() === '') return `#!/bin/sh\n${block}`;
   const base = cleaned.endsWith('\n') ? cleaned : `${cleaned}\n`;
+  // A hook that ends with a top-level `exit` would never reach a block appended after it.
+  const lines = base.slice(0, -1).split('\n');
+  let last = lines.length - 1;
+  while (last > 0 && lines[last]!.trim() === '') last--;
+  if (/^exit(\s|$)/.test(lines[last]!)) {
+    const head = lines.slice(0, last).join('\n');
+    return `${head}\n${block}${lines.slice(last).join('\n')}\n`;
+  }
   return `${base}${block}`;
 }
 

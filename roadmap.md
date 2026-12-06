@@ -687,7 +687,7 @@ detail: full
 - [x] **M16.1** A closed output pipe (`gpm diff --json | head`) ends the process quietly with exit code 0 instead of an unhandled EPIPE error · P1 · S
   - accept: a broken-pipe error on stdout exits 0; any other write error is rethrown
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M16.2** `gpm hook install` puts its block before a final `exit` in an existing post-commit hook, so the block runs · P1 · S
+- [x] **M16.2** `gpm hook install` puts its block before a final `exit` in an existing post-commit hook, so the block runs · P1 · S
   - accept: a hook ending in `exit 0` gets the block before that line; reinstall and uninstall leave the rest unchanged
   - verify: cmd `pnpm --filter @gpm/cli test`
 - [ ] **M16.3** Import specifiers with a query or loader suffix (`./a.md?raw`, `./w.ts?worker`) resolve to their file instead of counting as unresolved · P1 · S
