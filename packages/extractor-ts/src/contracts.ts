@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 import ts from 'typescript';
 import {
   contractId,
@@ -14,6 +14,13 @@ import type { Extractor } from './extractor.js';
 import { packageNameOf } from './extract.js';
 
 export const CONTRACTS_EXTRACTOR_ID = 'contracts@0.1.0';
+
+/** A module path without its extension or a trailing `/index`, so `./a`, `./a.ts` and `./a/index.ts` compare equal. */
+const bare = (path: string) =>
+  posix
+    .normalize(path)
+    .replace(/\.[cm]?[jt]sx?$/, '')
+    .replace(/\/index$/, '');
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -156,8 +163,8 @@ function shapeOf(init: ts.Expression): ContractField[] | undefined {
 }
 
 /**
- * Finds the Zod schemas the DTOs wrap and who else uses them. A contract package is any package
- * that exports a Zod schema named in a `createZodDto(...)` call; every exported `z.`-rooted const
+ * Finds the Zod schemas the DTOs wrap and who else uses them. A contract package is a package a
+ * DTO imports the schema in its `createZodDto(...)` call from; every exported `z.`-rooted const
  * in it is a contract. A client is a package that imports a contract by name and holds no DTO.
  * Read from source only: no project code is run, so schemas built in other ways are not seen.
  */
@@ -167,7 +174,6 @@ export const contractsExtractor: Extractor = {
     const dtos = known.filter((e): e is DtoEntity => e.type === 'dto');
     if (dtos.length === 0) return { entities: [], edges: [], limitations: [] };
     const root = resolve(rawRoot);
-    const wanted = new Set(dtos.flatMap((d) => (d.schema ? [d.schema] : [])));
     const packages = discoverPackages(root);
     const { files } = await listSourceFiles(root, exclude);
 
@@ -213,9 +219,39 @@ export const contractsExtractor: Extractor = {
     }
 
     const packageOf = (file: string) => owningPackage(file, packages);
-    const contractPackages = new Set(
-      exported.filter((e) => wanted.has(e.name)).flatMap((e) => packageOf(e.file)?.dir ?? []),
-    );
+    const byName = new Map(packages.map((p) => [p.name, p.dir]));
+    /**
+     * The package that exports the schema a DTO wraps, read from the DTO file's import of it, so
+     * a same-named schema in another package is not taken for it. A DTO whose import cannot be
+     * read falls back to every package that exports a schema of that name.
+     */
+    const sourcesOf = (dto: DtoEntity): string[] => {
+      const local = dto.schema!;
+      for (const st of read(dto.file).sf.statements) {
+        if (!ts.isImportDeclaration(st) || !ts.isStringLiteral(st.moduleSpecifier)) continue;
+        const bindings = st.importClause?.namedBindings;
+        if (!bindings || !ts.isNamedImports(bindings)) continue;
+        const el = bindings.elements.find((b) => b.name.text === local);
+        if (!el) continue;
+        const name = (el.propertyName ?? el.name).text;
+        const spec = st.moduleSpecifier.text;
+        if (spec.startsWith('.')) {
+          const target = bare(posix.join(posix.dirname(dto.file), spec));
+          const hit = exported.find((e) => e.name === name && bare(e.file) === target);
+          const dir = hit && packageOf(hit.file)?.dir;
+          if (dir !== undefined) return [dir];
+        } else {
+          const dir = byName.get(packageNameOf(spec));
+          if (dir !== undefined) return [dir];
+        }
+        return exported.filter((e) => e.name === name).flatMap((e) => packageOf(e.file)?.dir ?? []);
+      }
+      if (exported.some((e) => e.file === dto.file && e.name === local)) {
+        return packageOf(dto.file) ? [packageOf(dto.file)!.dir] : [];
+      }
+      return exported.filter((e) => e.name === local).flatMap((e) => packageOf(e.file)?.dir ?? []);
+    };
+    const contractPackages = new Set(dtos.filter((d) => d.schema).flatMap(sourcesOf));
     const dtoPackages = new Set(dtos.flatMap((d) => packageOf(d.file)?.dir ?? []));
     const contracts = exported.filter((e) => contractPackages.has(packageOf(e.file)?.dir ?? ''));
 

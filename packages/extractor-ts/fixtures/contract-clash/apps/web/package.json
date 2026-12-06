@@ -1,0 +1,1 @@
+{ "name": "@cc/web", "private": true, "dependencies": { "zod": "*" } }

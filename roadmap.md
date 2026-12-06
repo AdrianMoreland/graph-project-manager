@@ -697,7 +697,7 @@ detail: full
   - depends: M7.2
   - accept: a report captured from knip 5.88 yields its unused file as a finding with file evidence; knip 6 reports are unchanged
   - verify: cmd `pnpm --filter @gpm/analysis test`
-- [ ] **M16.5** A schema name exported by two packages no longer makes both contract packages; the package the DTO imports the schema from wins · P2 · M
+- [x] **M16.5** A schema name exported by two packages no longer makes both contract packages; the package the DTO imports the schema from wins · P2 · M
   - depends: M10.4
   - accept: a fixture where two packages export the same schema name marks only the imported one as the contract package
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
