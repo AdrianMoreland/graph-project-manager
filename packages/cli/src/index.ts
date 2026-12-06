@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync } from 'node:fs';
+import { exitQuietlyOnBrokenPipe } from './io.js';
 import { main } from './main.js';
+
+exitQuietlyOnBrokenPipe(process.stdout, (code) => process.exit(code));
 
 process.exitCode = await main(process.argv.slice(2), {
   out: (text) => process.stdout.write(text),
