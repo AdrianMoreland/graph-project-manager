@@ -113,3 +113,21 @@ describe('endpoint to contract wiring', () => {
     expect(createSnapshot(await scan(), meta).contentHash).toBe(a.contentHash);
   });
 });
+
+describe('a schema name exported by more than one package', () => {
+  const clash = fileURLToPath(new URL('../fixtures/contract-clash', import.meta.url));
+  const scanClash = async () =>
+    withExtractors(await extract({ root: clash }), [nestExtractor, contractsExtractor], {
+      root: clash,
+      exclude: [],
+    });
+
+  it('marks only the package each DTO imports its schema from as a contract package', async () => {
+    const contracts = (await scanClash()).entities.filter((e) => e.type === 'contract');
+    expect(contracts.map((c) => `${c.file}#${c.name}`)).toEqual([
+      'apps/admin/src/schemas.ts#auditSchema',
+      'packages/contracts/src/index.ts#roleSchema',
+      'packages/contracts/src/index.ts#userSchema',
+    ]);
+  });
+});
