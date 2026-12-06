@@ -1,8 +1,10 @@
-import type { ParseIssue, Roadmap, RoadmapTask } from '@gpm/model';
+import type { ParseIssue, Roadmap, RoadmapTask, TaskState } from '@gpm/model';
 
 export interface LintOptions {
   /** Whether a repo-relative path from a `docs:` key exists. Omit to skip link checking. */
   fileExists?: (repoRelativePath: string) => boolean;
+  /** Derived verification state per task ID. Omit when no results exist; nothing is then warned. */
+  verification?: ReadonlyMap<string, TaskState>;
 }
 
 /**
@@ -81,6 +83,24 @@ export function lintRoadmap(roadmap: Roadmap, options: LintOptions = {}): ParseI
         'warning',
         'done-without-verify',
         `${t.id} is ticked (declared) but has no "verify:" check`,
+        t.line,
+      );
+    }
+
+    const verified = options.verification?.get(t.id);
+    if (t.done && t.status !== 'dropped' && verified === 'failed') {
+      add(
+        'warning',
+        'done-verify-failed',
+        `${t.id} is ticked but its last verification failed`,
+        t.line,
+      );
+    }
+    if (t.done && t.status !== 'dropped' && verified === 'stale') {
+      add(
+        'warning',
+        'done-verify-stale',
+        `${t.id} is ticked but its checks last passed against an older tree; run gpm verify`,
         t.line,
       );
     }

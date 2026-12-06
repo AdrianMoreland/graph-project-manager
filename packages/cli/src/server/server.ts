@@ -66,20 +66,22 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
       return c.json({ error: `Cannot read ${options.roadmapFile}` }, 404);
     }
     const parsed = parseRoadmap(text);
-    const lint = lintRoadmap(parsed, {
-      fileExists: (p) => existsSync(resolve(options.repoRoot, p)),
-    });
-    const file = relative(options.repoRoot, options.roadmapFile).split('\\').join('/');
     const outcome = readVerification(resolve(options.repoRoot, VERIFICATION_PATH));
     const repo = outcome.kind === 'ok' ? await readRepoState(options.repoRoot) : undefined;
     const tasks = parsed.milestones.flatMap((m) => m.tasks);
+    const verification = deriveVerification(tasks, outcome, repo);
+    const lint = lintRoadmap(parsed, {
+      fileExists: (p) => existsSync(resolve(options.repoRoot, p)),
+      verification: new Map(verification.tasks.map((t) => [t.taskId, t.state])),
+    });
+    const file = relative(options.repoRoot, options.roadmapFile).split('\\').join('/');
     return c.json(
       roadmapResponse.parse({
         file,
         roadmap: parsed,
         overview: deriveOverview(parsed),
         lint,
-        verification: deriveVerification(tasks, outcome, repo),
+        verification,
       }),
     );
   });

@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · next: M12 (verification states) · open: M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · M12 done (verification states in the viewer and CI) · next: to be chosen from M9, M15, M13 · open: M5.5 · deliberately deferred: interactive explorer (M13), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -814,8 +814,9 @@ detail: outline
 size: M
 delivers: Declared/Verified/Failed/Stale task states derived from `.gpm/verification.json`, shown in the roadmap viewer
 problem: see at a glance which ticked tasks are actually proven
-exit: outline only; schedule after the static report has been used
-detail: outline
+observable: the viewer shows a state badge per task, counts and filters by state, and each check's latest result; CI runs `gpm verify --done`
+exit: M12.1 to M12.3 done
+detail: full
 
 - [x] **M12.1** Derived task state with the freshness rule from ADR 0003, one fixture per state · P2 · M
   - accept: `deriveTaskState` returns declared, failed, stale, verified and verify-ready from one fixture each; the rule is written in ADR 0003 and roadmap-integration
@@ -826,7 +827,11 @@ detail: outline
   - accept: every state renders with its own word, symbol and border, not colour alone; the overview counts and filters tasks by state; the task page shows each check's latest result, its age and output; the server only reads `.gpm/verification.json`
   - verify: cmd `pnpm --filter @gpm/web test`
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M12.3** Add real `verify:` checks to completed tasks and run them in CI · P2 · S
+- [x] **M12.3** Add real `verify:` checks to completed tasks and run them in CI · P2 · S
+  - depends: M12.1
+  - accept: every ticked task has a `verify:` check (lint `done-without-verify` is clean); `gpm verify --done` runs in CI on Ubuntu and fails the build when a ticked task's check fails; identical checks run once per run; lint warns about ticked tasks that are Failed or Stale
+  - verify: cmd `pnpm --filter @gpm/cli test`
+  - verify: file `.github/workflows/ci.yml`
 
 ### M13: Interactive explorer
 size: L

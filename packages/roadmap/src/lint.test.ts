@@ -62,6 +62,25 @@ describe('lintRoadmap', () => {
     expect(codes(roadmapOf('- [x] **M1.1** A\n  - accept: x'))).toEqual(['done-without-verify']);
   });
 
+  it('warns when a ticked task failed or went stale, given verification states', () => {
+    const text = roadmapOf(
+      '- [x] **M1.1** A\n  - accept: x\n  - verify: file a.md\n- [x] **M1.2** B\n  - accept: x\n  - verify: file b.md\n- [x] **M1.3** C\n  - accept: x\n  - verify: file c.md',
+    );
+    const verification = new Map([
+      ['M1.1', 'failed' as const],
+      ['M1.2', 'stale' as const],
+      ['M1.3', 'verified' as const],
+    ]);
+    const issues = lintRoadmap(parseRoadmap(text), { verification });
+    expect(issues.map((i) => i.code)).toEqual(['done-verify-failed', 'done-verify-stale']);
+  });
+
+  it('does not warn about verification of open tasks', () => {
+    const text = roadmapOf('- [ ] **M1.1** A\n  - accept: x\n  - verify: file a.md');
+    const issues = lintRoadmap(parseRoadmap(text), { verification: new Map([['M1.1', 'failed']]) });
+    expect(issues).toEqual([]);
+  });
+
   it('does not warn about an open decision when the task is marked blocked', () => {
     const text = roadmapOf(
       '- [ ] **M1.1** A\n  - accept: x\n  - depends: OD1\n  - status: blocked\n  - blocked: OD1',

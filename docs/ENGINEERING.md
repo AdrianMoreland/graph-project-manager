@@ -14,7 +14,7 @@ pnpm test:action                           # tests of the GitHub Action scripts 
 pnpm test:e2e                              # Playwright against a fixture roadmap (from M1.9); set GPM_E2E_CHANNEL=chrome to use an installed browser, or run `pnpm --filter @gpm/e2e exec playwright install chromium` once
 pnpm gpm roadmap lint roadmap.md           # roadmap format check (from M1)
 pnpm gpm serve                             # local UI (from M1)
-pnpm gpm verify --all                      # run roadmap verify checks (from M2)
+pnpm gpm verify --done                     # run ticked tasks' verify checks (CI does this; --all adds open tasks)
 pnpm gpm scan .                            # read this repo into .gpm/snapshots/latest.json (from M3)
 pnpm gpm report .                          # write .gpm/report/index.html, a static page (from M3)
 pnpm gpm scan <repo> --out <dir>           # analyse a repository without writing anything into it (also findings, report, check)

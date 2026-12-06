@@ -53,7 +53,9 @@ A checked decision is resolved; its outcome is recorded in an ADR or the decisio
 - `file` + path (backticks around the path are optional): passes when the path exists.
 - `finding-absent <ruleId>` and `check` (M6): pass when analysis shows no finding for the rule / `gpm check` exits 0.
 
-`gpm verify [ids|--all]` runs the checks and writes `.gpm/verification.json` (`{ schemaVersion: 1, results }`, latest result per task and check, sorted). Each result: `{ taskId, check, status, exitCode, timedOut, durationMs, outputTail, head, treeFingerprint, at }` with `status` one of `passed`, `failed` or `skipped`. `skipped` means the check kind cannot run yet (`finding-absent`, `check` before M6) and never counts as passed. `outputTail` keeps the last 4,000 characters; a `cmd` check that exceeds its timeout (default 120 s) is killed together with its child processes and recorded as failed with `timedOut: true`.
+`gpm verify [ids|--done|--all]` runs the checks (`--done`: ticked tasks only, what CI runs; `--all`: every task) and writes `.gpm/verification.json` (`{ schemaVersion: 1, results }`, latest result per task and check, sorted). Each result: `{ taskId, check, status, exitCode, timedOut, durationMs, outputTail, head, treeFingerprint, at }` with `status` one of `passed`, `failed` or `skipped`. `skipped` means the check kind cannot run yet (`finding-absent`, `check` before M6) and never counts as passed. `outputTail` keeps the last 4,000 characters; a `cmd` check that exceeds its timeout (default 120 s) is killed together with its child processes and recorded as failed with `timedOut: true`. Within one run an identical check (same kind and command or path) runs once and its outcome is recorded for every task that lists it.
+
+When results exist, `gpm roadmap lint` and the viewer's lint also warn about ticked tasks whose state is Failed (`done-verify-failed`) or Stale (`done-verify-stale`).
 
 **Task state shown in the UI**
 

@@ -84,6 +84,34 @@ describe('gpm verify', () => {
     expect(byTask.has('M1.4:failed')).toBe(true);
   });
 
+  it('--done runs only ticked tasks', async () => {
+    writeFileSync(join(dir, 'roadmap.md'), ROADMAP.replace('- [ ] **M1.1**', '- [x] **M1.1**'));
+    const { code, out } = await run(['--done']);
+    expect(code).toBe(0);
+    expect(out).toMatch(/PASS\s+M1\.1/);
+    expect(out).not.toMatch(/M1\.2/);
+    expect(out).toContain('2 passed, 0 failed, 0 skipped');
+  });
+
+  it('runs a check shared by several tasks once and records it for each', async () => {
+    const marker = join(dir, 'runs.txt');
+    const cmd = `node -e "require('fs').appendFileSync('runs.txt', 'x')"`;
+    writeFileSync(
+      join(dir, 'roadmap.md'),
+      `## Milestones\n\n### M1: T\ndetail: full\n\n- [x] **M1.1** A\n  - accept: ok\n  - verify: cmd \`${cmd}\`\n- [x] **M1.2** B\n  - accept: ok\n  - verify: cmd \`${cmd}\`\n`,
+    );
+    const { code, out } = await run(['--done']);
+    expect(code).toBe(0);
+    expect(readFileSync(marker, 'utf8')).toBe('x');
+    expect(out).toContain('same check as above');
+    expect(results().results.map((r) => r.taskId)).toEqual(['M1.1', 'M1.2']);
+  });
+
+  it('exits 2 when --done is combined with task IDs or --all', async () => {
+    expect((await run(['--done', 'M1.1'])).code).toBe(2);
+    expect((await run(['--done', '--all'])).code).toBe(2);
+  });
+
   it('says so when a named task has no checks, and does not fail', async () => {
     const { code, out } = await run(['M1.3']);
     expect(code).toBe(0);
