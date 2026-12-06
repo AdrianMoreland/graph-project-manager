@@ -6,6 +6,8 @@ export interface Io {
   fileExists(path: string): boolean;
   /** Path of the running gpm entry point, written into git hooks. */
   cliPath?: string;
+  /** Today as `YYYY-MM-DD` (UTC). Omitted: the system clock. Lets tests fix the date. */
+  today?(): string;
   /** Resolves when the user interrupts the process (used by long-running commands). */
   waitForExit(): Promise<void>;
 }

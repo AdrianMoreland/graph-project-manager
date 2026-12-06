@@ -19,7 +19,7 @@ Finding = {
   snapshot: { id, revision },
   firstSeen, lastSeen,     // snapshot revisions, filled when compared with history/baseline
   lifecycle: 'new' | 'existing' | 'resolved' | 'regressed',   // relative to the baseline; derived, not stored in the finding
-  suppression?: { reason, by, expires }   // V1 (M9); absent in MVP
+  suppression?: { reason, by, since, expires }   // M9: from gpm.suppressions.json, joined by fingerprint (ADR 0007)
 }
 ```
 
@@ -27,11 +27,11 @@ Finding = {
 
 **Fingerprint.** `hash(ruleId + canonical key)` where the key is built only from entity IDs and rule parameters, never line numbers, so a finding survives edits elsewhere in a file. Cycles: sorted member IDs. Boundary: rule id + from entity + to entity. The key definition is part of each detector's declaration and is tested.
 
-**Lifecycle (derived against `gpm.baseline.json`, implemented in M6).** `new` = fingerprint absent from the baseline · `existing` = present in both · `resolved` = in baseline, absent now · `regressed` = previously resolved (marked in baseline history) and present again. The baseline stores fingerprints, rule id and severity only (OD5). Suppression and accepted-risk expiry arrive in M9.
+**Lifecycle (derived against `gpm.baseline.json`, implemented in M6).** `new` = fingerprint absent from the baseline · `existing` = present in both · `resolved` = in baseline, absent now · `regressed` = previously resolved (marked in baseline history) and present again. The baseline stores fingerprints, rule id and severity only (OD5). Suppressions with a required expiry (at most a year) live in `gpm.suppressions.json` (M9, [ADR 0007](../adr/0007-suppressions-and-sarif.md)): an active suppression keeps a finding out of the gate; an expired one makes it count as new again.
 
 **CI semantics (`gpm check`).** Exit 0: no `new` finding at or above the configured severity and analysis complete. Exit 1: such findings exist. Exit 2: analysis incomplete or failed (unparsable project, schema mismatch). Output has a human and a JSON form.
 
-**Interchange.** SARIF export is an adapter over findings (M9); the internal model is not forced into SARIF. External tool results are imported as findings with `origin: reported` and are reconciled by fingerprint only when the tool and rule are explicitly mapped, never fuzzy-matched.
+**Interchange.** SARIF 2.1.0 export (`gpm check --sarif`) is an adapter over findings (M9, ADR 0007); the internal model is not forced into SARIF. External tool results are imported as findings with `origin: reported` and are reconciled by fingerprint only when the tool and rule are explicitly mapped, never fuzzy-matched.
 
 ## Detector declaration
 

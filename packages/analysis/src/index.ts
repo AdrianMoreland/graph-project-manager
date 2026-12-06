@@ -20,3 +20,5 @@ export { diffSnapshots, isEmptyDiff } from './diff.js';
 export type { ImportChange, SnapshotDiff } from './diff.js';
 export { DEAD_CODE_DETECTOR, ingestKnip } from './dead-code.js';
 export type { KnipIngest } from './dead-code.js';
+export { EXPIRY_NOTICE_DAYS, reviewSuppressions } from './suppressions.js';
+export type { SuppressedFinding, SuppressionReview } from './suppressions.js';

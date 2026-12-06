@@ -20,6 +20,9 @@ const target = resolve(env.GPM_PATH || '.');
 const out = resolve(env.GPM_OUT || join(env.RUNNER_TEMP || tmpdir(), 'gpm'));
 const failOn = env.GPM_FAIL_ON || 'error';
 const knip = env.GPM_KNIP ? ['--knip', resolve(env.GPM_KNIP)] : [];
+// Opt-in: the gate also writes SARIF for the code-scanning upload step.
+const sarifFile = env.GPM_SARIF === 'true' ? join(out, 'gpm.sarif') : '';
+const sarif = sarifFile ? ['--sarif', sarifFile] : [];
 // A main-branch snapshot restored from the CI cache gives a file-level diff. Missing, or combined with
 // knip (which compares with the baseline only): the committed baseline is the base.
 const baseFile = env.GPM_BASE_SNAPSHOT ? resolve(env.GPM_BASE_SNAPSHOT) : '';
@@ -40,7 +43,7 @@ function gpm(args, { quiet = false } = {}) {
 }
 
 // 1. The gate. It scans, so the snapshot the next steps read is written here.
-const check = gpm(['check', target, '--out', out, '--fail-on', failOn, ...knip]);
+const check = gpm(['check', target, '--out', out, '--fail-on', failOn, ...knip, ...sarif]);
 
 // 2. The report is useful even when the gate fails.
 const report = gpm(['report', target, '--out', out, ...knip]);
@@ -70,6 +73,7 @@ if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${markdown
 if (env.GITHUB_OUTPUT) {
   appendFileSync(env.GITHUB_OUTPUT, `report=${join(out, '.gpm', 'report', 'index.html')}\n`);
   appendFileSync(env.GITHUB_OUTPUT, `exit-code=${check.code}\n`);
+  if (sarifFile && existsSync(sarifFile)) appendFileSync(env.GITHUB_OUTPUT, `sarif=${sarifFile}\n`);
 }
 
 // 4. Keep this run's snapshot for the cache, so pull requests can diff against it.

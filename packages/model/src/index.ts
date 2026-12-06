@@ -122,3 +122,11 @@ export { baselineFile, baselineFinding } from './baseline.js';
 export type { BaselineFile, BaselineFinding } from './baseline.js';
 export { knipReport } from './knip.js';
 export type { KnipIssue, KnipReport } from './knip.js';
+export {
+  MAX_SUPPRESSION_DAYS,
+  daysBetween,
+  isoDate,
+  suppression,
+  suppressionsFile,
+} from './suppressions.js';
+export type { Suppression, SuppressionsFile } from './suppressions.js';
