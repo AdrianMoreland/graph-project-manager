@@ -693,9 +693,9 @@ detail: full
 - [x] **M16.3** Import specifiers with a query or loader suffix (`./a.md?raw`, `./w.ts?worker`) resolve to their file instead of counting as unresolved · P1 · S
   - accept: a fixture importing `./a.md?raw` has no unresolved import; a missing `./b.md?raw` is still unresolved
   - verify: cmd `pnpm --filter @gpm/extractor-ts test`
-- [ ] **M16.4** Unused files from a real knip 6 JSON report become `dead-code/unused-file` findings · P2 · S
+- [x] **M16.4** Unused files from a knip 5 JSON report (a top-level `files` list; knip 6 nests them per issue and already worked) become `dead-code/unused-file` findings · P2 · S
   - depends: M7.2
-  - accept: a fixture captured from knip 6 on Goldilocks yields its unused files as findings with file evidence
+  - accept: a report captured from knip 5.88 yields its unused file as a finding with file evidence; knip 6 reports are unchanged
   - verify: cmd `pnpm --filter @gpm/analysis test`
 - [ ] **M16.5** A schema name exported by two packages no longer makes both contract packages; the package the DTO imports the schema from wins · P2 · M
   - depends: M10.4
