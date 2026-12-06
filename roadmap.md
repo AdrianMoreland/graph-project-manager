@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · M12 done (verification states in the viewer and CI) · M9 done (suppressions with expiry, SARIF export and code-scanning upload) · M15.1 done (read-only MCP server `gpm mcp`, ADR 0008) · OD2 and OD3 decided (ADR 0009) · next: M13 interactive explorer (planned in full), then M5.5; M15.2 waits on OD9 · open: M5.5 · deliberately deferred: M8, M11, M15.2 outline
+**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · M12 done (verification states in the viewer and CI) · M9 done (suppressions with expiry, SARIF export and code-scanning upload) · M15.1 done (read-only MCP server `gpm mcp`, ADR 0008) · OD2 and OD3 decided (ADR 0009) · M13.1 done (explorer search and entity pages in `gpm serve`) · next: M13.2 ego graph, then the rest of M13 and M5.5; M15.2 waits on OD9 · open: M5.5 · deliberately deferred: M8, M11, M15.2 outline
 
 ## How to read this
 
@@ -871,7 +871,7 @@ observable: `gpm serve` has an Explore section: ⌘K finds any package, file, fi
 exit: M13.1 to M13.6 done; the selection target from OD2 measured on the Goldilocks snapshot
 detail: full
 
-- [ ] **M13.1** Entity registry and search (⌘K) over packages, files, findings, tasks · P2 · M
+- [x] **M13.1** Entity registry and search (⌘K) over packages, files, findings, tasks · P2 · M
   - accept: the server answers `/api/explore/entities` from `.gpm/snapshots/latest.json` (read-only, never scans; snapshot hash and `stale` flag as in ADR 0008; a clear empty state when no scan exists); ⌘K or Ctrl+K opens a keyboard-only search dialog that ranks exact ID, then path or name prefix, then substring, over packages, files, findings and roadmap tasks; choosing a result opens its page (an entity page with kind, path, package, findings and direct imports in both directions, or the task page); under 50 ms per keystroke on the Goldilocks registry
   - verify: cmd `pnpm --filter @gpm/web test`
   - verify: cmd `pnpm --filter @gpm/cli test`

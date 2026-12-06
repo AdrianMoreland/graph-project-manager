@@ -37,7 +37,7 @@ Commands:
   hook install|uninstall [path]                                  regenerate the report after every commit
   roadmap lint [file]                                            check roadmap.md (default: ./roadmap.md)
   verify <task-id...|--done|--all> [--roadmap file]              run the tasks' verify checks, record results in .gpm/verification.json
-  serve [--roadmap file] [--port n] [--web dir]                  local roadmap viewer on 127.0.0.1 (default port 4747)
+  serve [--roadmap file] [--port n] [--web dir] [--out dir]       local roadmap viewer and explorer on 127.0.0.1 (default port 4747)
   mcp [path] [--out dir] [--knip file]                           read-only MCP server over stdio for agents (latest snapshot)
   --version, --help
 `;
@@ -151,6 +151,7 @@ async function serveCommand(args: string[], io: Io): Promise<number> {
         roadmap: { type: 'string' },
         port: { type: 'string' },
         web: { type: 'string' },
+        out: { type: 'string' },
       },
       allowPositionals: false,
     }));
@@ -175,6 +176,7 @@ async function serveCommand(args: string[], io: Io): Promise<number> {
       repoRoot: dirname(roadmapFile),
       webDir: values.web ? resolve(io.cwd(), values.web) : DEFAULT_WEB_DIR,
       port,
+      scan: { root: io.cwd(), out: values.out ? resolve(io.cwd(), values.out) : io.cwd() },
     });
   } catch (error) {
     io.err(`Cannot start server: ${error instanceof Error ? error.message : String(error)}\n`);
