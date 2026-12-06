@@ -1,9 +1,11 @@
-import type { RoadmapResponse, VerifySpec } from '@gpm/model';
+import type { CheckEvidence, RoadmapResponse, VerificationView, VerifySpec } from '@gpm/model';
 import { Link, useParams } from '@tanstack/react-router';
 import { DocPanel } from '../components/doc-panel.js';
+import { VerificationBadge } from '../components/verification-badge.js';
 import { indexRoadmap, type RoadmapIndex } from '../lib/index-roadmap.js';
 import { Inline } from '../lib/inline.js';
 import { MILESTONE_STATUS_LABEL, taskStateLabel } from '../lib/labels.js';
+import { indexVerification } from '../lib/verification.js';
 import { useRoadmap } from '../roadmap-context.js';
 
 function TaskRef({ id, index }: { id: string; index: RoadmapIndex }) {
@@ -74,6 +76,58 @@ function checkText(spec: VerifySpec) {
   }
 }
 
+const RESULT_TEXT = { passed: 'passed', failed: 'failed', skipped: 'skipped (cannot run yet)' };
+
+/** The latest recorded run of one check, or why there is none. */
+function CheckResultView({ evidence }: { evidence: CheckEvidence }) {
+  const { result, fresh } = evidence;
+  if (!result) return <p className="muted">Never run.</p>;
+  return (
+    <div className="check-result">
+      <p>
+        Last run {RESULT_TEXT[result.status]}
+        {result.timedOut ? ' (timed out)' : ''}
+        {result.exitCode !== null ? `, exit code ${result.exitCode}` : ''}, {result.durationMs} ms,{' '}
+        <time dateTime={result.at}>{result.at.replace('T', ' ').slice(0, 16)} UTC</time>.{' '}
+        {fresh ? (
+          <span>Ran against the current commit and working tree.</span>
+        ) : (
+          <strong>Out of date: the commit or working tree has changed since this run.</strong>
+        )}
+      </p>
+      {result.outputTail ? (
+        <details>
+          <summary>Output</summary>
+          <pre>{result.outputTail}</pre>
+        </details>
+      ) : null}
+    </div>
+  );
+}
+
+function sourceNote(view: VerificationView) {
+  if (view.source === 'missing') {
+    return (
+      <>
+        No results yet. Run them with <code>gpm verify</code>.
+      </>
+    );
+  }
+  if (view.source === 'invalid') {
+    return (
+      <>
+        The results file cannot be used: {view.reason ?? 'unknown reason'}. Run{' '}
+        <code>gpm verify</code> again.
+      </>
+    );
+  }
+  return (
+    <>
+      Results recorded by <code>gpm verify</code>; the viewer never runs them.
+    </>
+  );
+}
+
 /** Pure view of one task; the page below supplies the data and the ID from the route. */
 export function TaskView({ data, taskId }: { data: RoadmapResponse; taskId: string }) {
   const index = indexRoadmap(data);
@@ -94,6 +148,7 @@ export function TaskView({ data, taskId }: { data: RoadmapResponse; taskId: stri
   }
 
   const milestone = index.milestones.get(task.milestoneId);
+  const verification = indexVerification(data).get(task.id);
   const dependents = index.dependents.get(task.id) ?? [];
   const holding = data.roadmap.decisions.filter(
     (d) => !d.done && (d.blocks.includes(task.id) || d.blocks.includes(task.milestoneId)),
@@ -109,6 +164,7 @@ export function TaskView({ data, taskId }: { data: RoadmapResponse; taskId: stri
       </h1>
       <p>
         <span className="tag">{taskStateLabel(task)}</span>
+        {verification ? <VerificationBadge state={verification.state} /> : null}
         {task.priority ? <span className="tag">{task.priority}</span> : null}
         {task.size ? <span className="tag">size {task.size}</span> : null}
         {milestone ? (
@@ -143,13 +199,20 @@ export function TaskView({ data, taskId }: { data: RoadmapResponse; taskId: stri
           <p>None. This task can only be declared done, not verified.</p>
         ) : (
           <>
-            <p className="note">
-              Listed here, not run. Run them with <code>gpm verify</code>.
-            </p>
+            <p className="note">{sourceNote(data.verification)}</p>
             <ul>
-              {task.verify.map((spec, i) => (
-                <li key={i}>{checkText(spec)}</li>
-              ))}
+              {task.verify.map((spec, i) => {
+                const evidence = verification?.checks[i];
+                return (
+                  <li key={i}>
+                    {checkText(spec)}
+                    {evidence?.result ? (
+                      <span className="tag">{evidence.result.status}</span>
+                    ) : null}
+                    {evidence ? <CheckResultView evidence={evidence} /> : null}
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}

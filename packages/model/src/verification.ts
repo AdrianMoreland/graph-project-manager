@@ -47,3 +47,44 @@ export const verificationFile = z.object({
 export type CheckStatus = z.infer<typeof checkStatus>;
 export type CheckResult = z.infer<typeof checkResult>;
 export type VerificationFile = z.infer<typeof verificationFile>;
+
+/**
+ * A task's verification state, derived from its `verify:` checks, the latest result of each and
+ * the current repository state (docs/architecture/roadmap-integration.md, "Task state").
+ * - `declared`: no checks, or at least one check has no passing or failing result yet.
+ * - `failed`: the latest result of any check failed, however old.
+ * - `stale`: every check passed, but at least one ran against another HEAD or working tree.
+ * - `verified`: ticked, every check passed against the current HEAD and working tree.
+ * - `verify-ready`: as verified but not ticked; a suggestion, never an automatic change.
+ */
+export const taskState = z.enum(['declared', 'failed', 'stale', 'verified', 'verify-ready']);
+
+export type TaskState = z.infer<typeof taskState>;
+
+/** One `verify:` line of a task with its latest result; `fresh` when it ran against the current tree. */
+export const checkEvidence = z.object({
+  check: verifySpec,
+  result: checkResult.optional(),
+  fresh: z.boolean(),
+});
+
+/** A task's derived state and the evidence behind it. */
+export const taskVerification = z.object({
+  taskId,
+  state: taskState,
+  checks: z.array(checkEvidence),
+});
+
+/**
+ * Verification as the viewer gets it. `missing`: `gpm verify` has not run here (every task is
+ * Declared only). `invalid`: the results file exists but cannot be used; `reason` says why.
+ */
+export const verificationView = z.object({
+  source: z.enum(['present', 'missing', 'invalid']),
+  reason: z.string().optional(),
+  tasks: z.array(taskVerification),
+});
+
+export type CheckEvidence = z.infer<typeof checkEvidence>;
+export type TaskVerification = z.infer<typeof taskVerification>;
+export type VerificationView = z.infer<typeof verificationView>;

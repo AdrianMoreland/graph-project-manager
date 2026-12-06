@@ -135,3 +135,37 @@ nav {
 select {
   font: inherit;
 }
+.verification {
+  border: 1px solid var(--line);
+}
+.verification-verified {
+  border-style: solid;
+  border-width: 2px;
+}
+.verification-failed {
+  border-style: double;
+  border-width: 3px;
+  font-weight: 600;
+}
+.verification-stale {
+  border-style: dashed;
+}
+.verification-verify-ready {
+  border-style: dotted;
+}
+.check-result {
+  margin: 4px 0 12px;
+}
+.check-result pre {
+  overflow-x: auto;
+  padding: 8px;
+  background: var(--tag);
+  white-space: pre-wrap;
+}
+.filters button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}
+.filters button {
+  font: inherit;
+  margin: 0 8px 8px 0;
+}

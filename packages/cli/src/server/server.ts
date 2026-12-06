@@ -3,7 +3,15 @@ import { existsSync, readFileSync, readdirSync, statSync, watch } from 'node:fs'
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { serve } from '@hono/node-server';
 import { analysisStatus, docResponse, roadmapResponse } from '@gpm/model';
-import { deriveOverview, lintRoadmap, parseRoadmap } from '@gpm/roadmap';
+import {
+  VERIFICATION_PATH,
+  deriveOverview,
+  deriveVerification,
+  lintRoadmap,
+  parseRoadmap,
+  readRepoState,
+  readVerification,
+} from '@gpm/roadmap';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { staticResponse } from './static.js';
@@ -49,7 +57,8 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
     await next();
   });
 
-  app.get('/api/roadmap', (c) => {
+  // Verification is read, never run: results come from `gpm verify` in a terminal.
+  app.get('/api/roadmap', async (c) => {
     let text: string;
     try {
       text = readFileSync(options.roadmapFile, 'utf8');
@@ -57,12 +66,23 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
       return c.json({ error: `Cannot read ${options.roadmapFile}` }, 404);
     }
     const parsed = parseRoadmap(text);
+    const outcome = readVerification(resolve(options.repoRoot, VERIFICATION_PATH));
+    const repo = outcome.kind === 'ok' ? await readRepoState(options.repoRoot) : undefined;
+    const tasks = parsed.milestones.flatMap((m) => m.tasks);
+    const verification = deriveVerification(tasks, outcome, repo);
     const lint = lintRoadmap(parsed, {
       fileExists: (p) => existsSync(resolve(options.repoRoot, p)),
+      verification: new Map(verification.tasks.map((t) => [t.taskId, t.state])),
     });
     const file = relative(options.repoRoot, options.roadmapFile).split('\\').join('/');
     return c.json(
-      roadmapResponse.parse({ file, roadmap: parsed, overview: deriveOverview(parsed), lint }),
+      roadmapResponse.parse({
+        file,
+        roadmap: parsed,
+        overview: deriveOverview(parsed),
+        lint,
+        verification,
+      }),
     );
   });
 
@@ -133,11 +153,27 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
   // Editors often save by replacing the file, so watch the directory and filter by name.
   const target = basename(options.roadmapFile);
   let debounce: NodeJS.Timeout | undefined;
-  const watcher = watch(dirname(options.roadmapFile), { persistent: false }, (_event, name) => {
-    if (name !== null && name !== target) return;
+  const changed = () => {
     clearTimeout(debounce);
     debounce = setTimeout(() => events.emit('roadmap-changed'), DEBOUNCE_MS);
+  };
+  const watcher = watch(dirname(options.roadmapFile), { persistent: false }, (_event, name) => {
+    if (name === null || name === target) changed();
   });
+  // A new `gpm verify` run changes task states; `.gpm/` may not exist yet, which is fine.
+  const resultsName = basename(VERIFICATION_PATH);
+  let resultsWatcher: ReturnType<typeof watch> | undefined;
+  try {
+    resultsWatcher = watch(
+      resolve(options.repoRoot, dirname(VERIFICATION_PATH)),
+      { persistent: false },
+      (_event, name) => {
+        if (name === null || name === resultsName) changed();
+      },
+    );
+  } catch {
+    resultsWatcher = undefined;
+  }
 
   const server = serve({ fetch: app.fetch, port: options.port, hostname: HOST });
   try {
@@ -147,6 +183,7 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
     });
   } catch (error) {
     watcher.close();
+    resultsWatcher?.close();
     throw error;
   }
   const address = server.address();
@@ -158,6 +195,7 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
     close: async () => {
       clearTimeout(debounce);
       watcher.close();
+      resultsWatcher?.close();
       if ('closeAllConnections' in server) server.closeAllConnections();
       await new Promise<void>((done) => server.close(() => done()));
     },

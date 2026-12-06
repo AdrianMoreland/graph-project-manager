@@ -112,19 +112,9 @@ export const roadmapOverview = z.object({
   openDecisions: z.array(decisionId),
 });
 
-/** Response of GET /api/roadmap: the parsed roadmap, its derived overview and issues. */
-export const roadmapResponse = z.object({
-  /** Display path of the roadmap file, relative to the served repository root. */
-  file: z.string(),
-  roadmap,
-  overview: roadmapOverview,
-  lint: z.array(parseIssue),
-});
-
 export type MilestoneProgress = z.infer<typeof milestoneProgress>;
 export type Blocker = z.infer<typeof blocker>;
 export type RoadmapOverview = z.infer<typeof roadmapOverview>;
-export type RoadmapResponse = z.infer<typeof roadmapResponse>;
 
 /** Response of GET /api/doc?path=...: a markdown document the roadmap links with `docs:`. */
 export const docResponse = z.object({ path: z.string().min(1), content: z.string() });

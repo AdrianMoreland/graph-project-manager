@@ -15,4 +15,4 @@ The product must manage its own development. State kept in several places (markd
 - Writing good `accept:` and `verify:` lines is part of every task.
 - Running `verify:` commands executes text from the repo; only the terminal command does so, the server never.
 - Verification results are local, so a fresh clone starts as Declared only until `gpm verify` runs.
-- The freshness rule (HEAD plus working-tree fingerprint) is finalised in M2.4 with one fixture per state; amend this ADR if it changes.
+- The freshness rule (HEAD plus working-tree fingerprint) was finalised in M12.1 (formerly M2.4) with one fixture per state: a result is fresh only when both equal the current values; Failed outranks freshness; a result for an edited or removed `verify:` line is ignored ([roadmap-integration](../architecture/roadmap-integration.md), "Task state shown in the UI").

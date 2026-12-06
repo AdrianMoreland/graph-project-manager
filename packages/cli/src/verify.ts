@@ -16,7 +16,7 @@ import { checkCommand } from './baseline.js';
 import type { Io } from './io.js';
 import { analyzeRepository, performScan } from './scan.js';
 
-const USAGE = 'Usage: gpm verify <task-id...|--all> [--roadmap file] [--timeout ms]\n';
+const USAGE = 'Usage: gpm verify <task-id...|--done|--all> [--roadmap file] [--timeout ms]\n';
 
 const LABEL = { passed: 'PASS', failed: 'FAIL', skipped: 'SKIP' } as const;
 
@@ -91,6 +91,7 @@ export async function verifyCommand(args: string[], io: Io): Promise<number> {
       args,
       options: {
         all: { type: 'boolean' },
+        done: { type: 'boolean' },
         roadmap: { type: 'string' },
         timeout: { type: 'string' },
       },
@@ -100,8 +101,9 @@ export async function verifyCommand(args: string[], io: Io): Promise<number> {
     io.err(`${error instanceof Error ? error.message : 'Bad arguments'}\n${USAGE}`);
     return 2;
   }
-  if (positionals.length === 0 && !values.all) {
-    io.err(`Name at least one task, or use --all.\n${USAGE}`);
+  const selectors = [positionals.length > 0, values.all, values.done].filter(Boolean).length;
+  if (selectors !== 1) {
+    io.err(`Name tasks, or use exactly one of --done and --all.\n${USAGE}`);
     return 2;
   }
   const timeoutMs = values.timeout === undefined ? undefined : Number(values.timeout);
@@ -129,9 +131,14 @@ export async function verifyCommand(args: string[], io: Io): Promise<number> {
   }
   const allTasks: RoadmapTask[] = parsed.milestones.flatMap((m) => m.tasks);
 
-  const wanted = values.all ? allTasks : positionals.map((id) => allTasks.find((t) => t.id === id));
+  // --done: ticked tasks only, the set whose checks must hold (what CI runs).
+  const wanted = values.all
+    ? allTasks
+    : values.done
+      ? allTasks.filter((t) => t.done && t.status !== 'dropped')
+      : positionals.map((id) => allTasks.find((t) => t.id === id));
   const unknown = positionals.filter((id) => !allTasks.some((t) => t.id === id));
-  if (!values.all && unknown.length > 0) {
+  if (unknown.length > 0) {
     io.err(`Unknown task${unknown.length === 1 ? '' : 's'}: ${unknown.join(', ')}\n`);
     return 2;
   }
@@ -147,20 +154,28 @@ export async function verifyCommand(args: string[], io: Io): Promise<number> {
   const state = await readRepoState(root);
   const fresh: CheckResult[] = [];
   const counts = { passed: 0, failed: 0, skipped: 0 };
+  const bulk = Boolean(values.all || values.done);
+  // Many tasks share a check (often the same test command). Within one run the tree is the same,
+  // so each distinct check runs once and its outcome is recorded for every task that lists it.
+  const ran = new Map<string, CheckOutcome>();
 
   for (const task of tasks) {
     if (task.verify.length === 0) {
-      if (!values.all) io.out(`NONE ${task.id} has no verify checks\n`);
+      if (!bulk) io.out(`NONE ${task.id} has no verify checks\n`);
       continue;
     }
     for (const spec of task.verify) {
+      const key = checkKey(spec);
+      const earlier = ran.get(key);
       const outcome =
-        spec.kind === 'finding-absent' || spec.kind === 'check'
+        earlier ??
+        (spec.kind === 'finding-absent' || spec.kind === 'check'
           ? await analysisCheck(spec, root, io)
           : await runCheck(spec, {
               cwd: root,
               ...(timeoutMs ? { timeoutMs } : {}),
-            });
+            }));
+      ran.set(key, outcome);
       counts[outcome.status] += 1;
       const detail =
         outcome.status === 'failed'
@@ -168,8 +183,11 @@ export async function verifyCommand(args: string[], io: Io): Promise<number> {
             ? `timed out, ${outcome.durationMs} ms`
             : `exit ${outcome.exitCode ?? 'n/a'}, ${outcome.durationMs} ms`
           : `${outcome.durationMs} ms`;
-      io.out(`${LABEL[outcome.status].padEnd(6)}${task.id}  ${describe(spec)} (${detail})\n`);
-      if (outcome.status !== 'passed' && outcome.outputTail.trim() !== '') {
+      const reused = earlier ? ', same check as above' : '';
+      io.out(
+        `${LABEL[outcome.status].padEnd(6)}${task.id}  ${describe(spec)} (${detail}${reused})\n`,
+      );
+      if (!earlier && outcome.status !== 'passed' && outcome.outputTail.trim() !== '') {
         const lines = outcome.outputTail.trimEnd().split('\n').slice(-12);
         for (const line of lines) io.out(`        ${line}\n`);
       }

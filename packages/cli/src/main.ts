@@ -1,7 +1,14 @@
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { lintRoadmap, parseRoadmap } from '@gpm/roadmap';
+import {
+  VERIFICATION_PATH,
+  deriveVerification,
+  lintRoadmap,
+  parseRoadmap,
+  readRepoState,
+  readVerification,
+} from '@gpm/roadmap';
 import type { Io } from './io.js';
 import { startServer } from './server/server.js';
 import { baselineCommand, checkCommand } from './baseline.js';
@@ -27,7 +34,7 @@ Commands:
   baseline update [path] [--knip file]                           accept today's findings as the baseline (gpm.baseline.json)
   hook install|uninstall [path]                                  regenerate the report after every commit
   roadmap lint [file]                                            check roadmap.md (default: ./roadmap.md)
-  verify <task-id...|--all> [--roadmap file]                     run the tasks' verify checks, record results in .gpm/verification.json
+  verify <task-id...|--done|--all> [--roadmap file]              run the tasks' verify checks, record results in .gpm/verification.json
   serve [--roadmap file] [--port n] [--web dir]                  local roadmap viewer on 127.0.0.1 (default port 4747)
   --version, --help
 `;
@@ -88,7 +95,7 @@ function display(io: Io, path: string): string {
 }
 
 /** Exit codes: 0 clean (warnings allowed), 1 errors found, 2 file unreadable or bad usage. */
-function roadmapLint(args: string[], io: Io): number {
+async function roadmapLint(args: string[], io: Io): Promise<number> {
   if (args.length > 1) return usageError(io, 'Usage: gpm roadmap lint [file]');
   const file = resolve(io.cwd(), args[0] ?? 'roadmap.md');
   let text: string;
@@ -99,8 +106,22 @@ function roadmapLint(args: string[], io: Io): number {
     return 2;
   }
   const root = dirname(file);
-  const issues = lintRoadmap(parseRoadmap(text), {
+  const parsed = parseRoadmap(text);
+  // Results from `gpm verify`, when present, add warnings for ticked tasks that failed or went stale.
+  const outcome = readVerification(resolve(root, VERIFICATION_PATH));
+  const verification =
+    outcome.kind === 'ok'
+      ? deriveVerification(
+          parsed.milestones.flatMap((m) => m.tasks),
+          outcome,
+          await readRepoState(root),
+        )
+      : undefined;
+  const issues = lintRoadmap(parsed, {
     fileExists: (p) => io.fileExists(resolve(root, p)),
+    ...(verification
+      ? { verification: new Map(verification.tasks.map((t) => [t.taskId, t.state])) }
+      : {}),
   });
   for (const i of issues) {
     io.out(`${display(io, file)}:${i.line}: ${i.severity} ${i.code}: ${i.message}\n`);
