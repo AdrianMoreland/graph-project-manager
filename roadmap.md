@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · M12 done (verification states in the viewer and CI) · M9 done (suppressions with expiry, SARIF export and code-scanning upload) · next: to be chosen from M15, M13 · open: M5.5 · deliberately deferred: interactive explorer (M13), M8, M11, M15 outlines
+**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · M12 done (verification states in the viewer and CI) · M9 done (suppressions with expiry, SARIF export and code-scanning upload) · M15.1 done (read-only MCP server `gpm mcp`, ADR 0008) · next: to be chosen from M13, M5.5; M15.2 waits on OD9 · open: M5.5 · deliberately deferred: interactive explorer (M13), M8, M11, M15.2 outline
 
 ## How to read this
 
@@ -827,11 +827,14 @@ detail: outline
 size: M
 delivers: a read-only MCP server over snapshots and findings; optional, opt-in annotations written by a model
 problem: let coding agents and humans query the graph with evidence, without a model in the default path
-exit: outline only; schedule after M9
-limits: annotations are never part of scan, diff, check or report; they only reference IDs present in the snapshot and are tagged `provenance=llm`
+observable: `gpm mcp` answers `neighbors`, `path`, `impact`, `findings` and `diff` over stdio from the last saved snapshot, with evidence locations on every item
+exit: M15.1 done; M15.2 stays an outline until OD9 is answered
+limits: read-only over the last saved snapshot (ADR 0008); annotations are never part of scan, diff, check or report; they only reference IDs present in the snapshot and are tagged `provenance=llm`
 detail: outline
 
-- [ ] **M15.1** Outline: MCP server tools `neighbors`, `path`, `impact`, `findings`, `diff`, each returning evidence locations · P2 · M
+- [x] **M15.1** Read-only MCP server `gpm mcp` with tools `neighbors`, `path`, `impact`, `findings`, `diff`, each returning evidence locations (ADR 0008) · P2 · M
+  - accept: the five tools answer from `.gpm/snapshots/latest.json` without scanning or writing; a missing snapshot is an error naming `gpm scan`; answers carry the content hash and a stale flag; lists are capped and say so; findings match `gpm check`
+  - verify: cmd `pnpm --filter @gpm/cli test -- mcp`
 - [ ] **M15.2** Outline: opt-in annotations (module summaries, plain-language finding explanations, PR narrative), cached by input hash, regenerated only for changed nodes · P3 · M
   - depends: M15.1
   - status: blocked

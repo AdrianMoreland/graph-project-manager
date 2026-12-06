@@ -130,3 +130,31 @@ export {
   suppressionsFile,
 } from './suppressions.js';
 export type { Suppression, SuppressionsFile } from './suppressions.js';
+export {
+  MCP_DEFAULT_LIMIT,
+  MCP_MAX_LIMIT,
+  diffInput,
+  diffOutput,
+  findingsInput,
+  findingsOutput,
+  impactInput,
+  impactOutput,
+  mcpEdge,
+  mcpFindingStatus,
+  mcpLimit,
+  mcpSnapshotInfo,
+  neighborsInput,
+  neighborsOutput,
+  pathInput,
+  pathOutput,
+} from './mcp.js';
+export type {
+  DiffOutput,
+  FindingsOutput,
+  ImpactOutput,
+  McpEdge,
+  McpFindingStatus,
+  McpSnapshotInfo,
+  NeighborsOutput,
+  PathOutput,
+} from './mcp.js';

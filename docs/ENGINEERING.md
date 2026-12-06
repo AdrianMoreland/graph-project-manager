@@ -24,6 +24,7 @@ pnpm gpm baseline update                   # accept today's findings; commit gpm
 pnpm gpm check                             # CI gate: exit 1 on findings not in the baseline (from M6)
 pnpm gpm diff [--base-snapshot <file>]       # what changed since the committed baseline (packages) or a saved snapshot (files too) (from M14)
 pnpm gpm pr-comment                        # markdown impact summary on stdout; never posts (from M14)
+pnpm gpm mcp [path] [--out dir]            # read-only MCP server over stdio for agents, over the last saved scan (from M15)
 ```
 
 `gpm.config.json` at the repository root can list `exclude` path prefixes (for example intentionally broken fixtures); a broken config stops the scan instead of being ignored. `contracts.models` maps a contract schema name to a Prisma model name for the report's field comparison (`{ "contracts": { "models": { "categorySchema": "Category" } } }`); without it `fooSchema` is compared with `Foo` when that model exists.

@@ -25,7 +25,12 @@ pnpm gpm suppress <finding-id> --reason "..." --expires 2027-03-01
                          # accept one finding on purpose until a date (commit gpm.suppressions.json)
 pnpm gpm check --sarif gpm.sarif  # also write SARIF 2.1.0 for code scanning
 pnpm gpm serve           # roadmap viewer at http://127.0.0.1:4747
+pnpm gpm mcp             # read-only MCP server over stdio (neighbors, path, impact, findings, diff)
 ```
+
+### Agent access (MCP)
+
+`gpm mcp [path] [--out dir] [--knip file]` answers questions about the last saved scan over the Model Context Protocol: `neighbors`, `path`, `impact`, `findings` and `diff`. Every edge and finding carries the file and lines that prove it. It never scans or writes; run `gpm scan` first, and each answer says `stale: true` when files changed since. Register it with an MCP client as the command `node <gpm>/packages/cli/dist/index.js mcp <repo>`. See [ADR 0008](docs/adr/0008-read-only-mcp-server.md).
 
 ## In GitHub Actions
 
