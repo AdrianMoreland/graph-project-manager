@@ -47,3 +47,16 @@ export const verificationFile = z.object({
 export type CheckStatus = z.infer<typeof checkStatus>;
 export type CheckResult = z.infer<typeof checkResult>;
 export type VerificationFile = z.infer<typeof verificationFile>;
+
+/**
+ * A task's verification state, derived from its `verify:` checks, the latest result of each and
+ * the current repository state (docs/architecture/roadmap-integration.md, "Task state").
+ * - `declared`: no checks, or at least one check has no passing or failing result yet.
+ * - `failed`: the latest result of any check failed, however old.
+ * - `stale`: every check passed, but at least one ran against another HEAD or working tree.
+ * - `verified`: ticked, every check passed against the current HEAD and working tree.
+ * - `verify-ready`: as verified but not ticked; a suggestion, never an automatic change.
+ */
+export const taskState = z.enum(['declared', 'failed', 'stale', 'verified', 'verify-ready']);
+
+export type TaskState = z.infer<typeof taskState>;

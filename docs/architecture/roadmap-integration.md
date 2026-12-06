@@ -59,13 +59,15 @@ A checked decision is resolved; its outcome is recorded in an ADR or the decisio
 
 | State | Rule |
 |---|---|
-| Declared only | ticked (or not), no `verify:` lines, or never verified |
-| Verified | ticked, all checks passed, and recorded `head` + `treeFingerprint` equal the current ones |
-| Failed | any check failed in its latest run |
-| Stale | all checks passed earlier, but `head` or `treeFingerprint` has since changed |
-| Verify-ready | checks pass but the box is not ticked: a suggestion, never an automatic change |
+| Declared only | no `verify:` lines, or at least one check has never run or was skipped in its latest run |
+| Failed | the latest result of any check failed, however old (an old failure is not hidden by freshness) |
+| Stale | every check passed, but at least one result's `head` or `treeFingerprint` differs from the current one (ticked or not) |
+| Verified | ticked, every check passed, and every result's `head` and `treeFingerprint` equal the current ones |
+| Verify-ready | as Verified but not ticked: a suggestion, never an automatic change |
 
-`treeFingerprint` = SHA-256 over the HEAD sha, `git diff HEAD --binary`, and the path and content hash of every untracked, non-ignored file. The `.gpm/` directory is excluded so writing results never changes it. Outside a git repository `head` is `unknown`. The exact rule is settled in M2.4 with one fixture per state. A merged commit or a ticked box never counts as verification.
+The rules apply in that order. Only results whose check still appears in the task's `verify:` lines count; a result for an edited or removed line is ignored, so editing a check sends the task back to Declared only until it runs again. `deriveTaskState` in `@gpm/roadmap` implements this, with one test fixture per state.
+
+`treeFingerprint` = SHA-256 over the HEAD sha, `git diff HEAD --binary`, and the path and content hash of every untracked, non-ignored file. The `.gpm/` directory is excluded so writing results never changes it. Outside a git repository `head` is `unknown`. The rule was settled in M12.1 (formerly M2.4): fresh means both values are equal to the current ones. A merged commit or a ticked box never counts as verification.
 
 **Security.** Only `gpm verify`, run from a terminal, executes commands. `gpm serve` has no endpoint that executes anything. Treat `roadmap.md` like the scripts section of a package.json.
 

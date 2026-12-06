@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · next: M16 (fixes found on Goldilocks) · open: M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · next: M12 (verification states) · open: M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -467,7 +467,7 @@ detail: full
   - depends: M2.2
   - accept: prints one line per check, exits 1 when any requested check fails, 2 for an unknown task ID; the server exposes no execution endpoint
   - verify: cmd `pnpm --filter @gpm/cli test`
-- [ ] **M2.4** Derived task state: declared-only, verified, failed, stale (moved to M12.1) · P2 · M
+- [ ] **M2.4** Derived task state: declared-only, verified, failed, stale (moved to M12.1, done there) · P2 · M
   - depends: M2.2
   - accept: one fixture per state; precise freshness rule documented in the ADR
   - status: dropped
@@ -817,7 +817,10 @@ problem: see at a glance which ticked tasks are actually proven
 exit: outline only; schedule after the static report has been used
 detail: outline
 
-- [ ] **M12.1** Derived task state with the freshness rule from ADR 0003, one fixture per state · P2 · M
+- [x] **M12.1** Derived task state with the freshness rule from ADR 0003, one fixture per state · P2 · M
+  - accept: `deriveTaskState` returns declared, failed, stale, verified and verify-ready from one fixture each; the rule is written in ADR 0003 and roadmap-integration
+  - verify: cmd `pnpm --filter @gpm/roadmap test`
+  - docs: docs/architecture/roadmap-integration.md
 - [ ] **M12.2** Roadmap viewer: state badges, filter by state, per-check results · P2 · S
 - [ ] **M12.3** Add real `verify:` checks to completed tasks and run them in CI · P2 · S
 
