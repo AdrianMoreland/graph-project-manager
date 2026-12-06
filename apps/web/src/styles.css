@@ -169,3 +169,51 @@ select {
   font: inherit;
   margin: 0 8px 8px 0;
 }
+.search-button {
+  margin-left: auto;
+}
+kbd {
+  font:
+    0.8em ui-monospace,
+    monospace;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.search-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 35%);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+.search {
+  width: min(40rem, 92vw);
+  max-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.search input {
+  font: inherit;
+  padding: 8px;
+  width: 100%;
+}
+.search-results {
+  overflow-y: auto;
+  margin: 8px 0 0;
+}
+.search-results li {
+  padding: 4px 8px;
+  cursor: pointer;
+  border-left: 3px solid transparent;
+}
+.search-results li[aria-selected='true'] {
+  background: var(--tag);
+  border-left-color: var(--accent);
+}

@@ -1,6 +1,7 @@
 import {
   roadmapResponse,
   type CheckResult,
+  type ExploreIndex,
   type RoadmapResponse,
   type TaskState,
 } from '@gpm/model';
@@ -140,4 +141,64 @@ export function fixtureWithResult(
       ],
     },
   });
+}
+
+const snapshot = {
+  commit: 'abc1234',
+  dirty: false,
+  contentHash: 'h',
+  stale: false,
+  changedFiles: [],
+};
+
+/** A small scan: one package, two files, a database model and one new cycle finding. */
+export function fixtureIndex(): ExploreIndex {
+  return {
+    state: 'ready',
+    snapshot,
+    baseline: true,
+    entities: [
+      { id: 'pkg:api', type: 'package', label: 'api', package: null },
+      {
+        id: 'file:apps/api/src/orders/orders.service.ts',
+        type: 'file',
+        label: 'apps/api/src/orders/orders.service.ts',
+        package: 'pkg:api',
+      },
+      {
+        id: 'file:apps/api/src/orders.ts',
+        type: 'file',
+        label: 'apps/api/src/orders.ts',
+        package: 'pkg:api',
+      },
+      { id: 'db:Order', type: 'db_model', label: 'Order', package: null },
+    ],
+    findings: [
+      {
+        id: 'find:cycle:orders',
+        fingerprint: 'f1',
+        ruleId: 'cycle/value',
+        severity: 'error',
+        confidence: 'proven',
+        assurance: 'deterministic',
+        status: 'new',
+        title: 'Import cycle between orders and pricing',
+        explanation: 'e',
+        recommendation: 'r',
+        validation: 'v',
+        affected: ['file:apps/api/src/orders.ts'],
+        evidence: [
+          {
+            kind: 'source-range',
+            file: 'apps/api/src/orders.ts',
+            startLine: 3,
+            startCol: 1,
+            endLine: 3,
+            endCol: 30,
+            text: "import { price } from './pricing';",
+          },
+        ],
+      },
+    ],
+  };
 }

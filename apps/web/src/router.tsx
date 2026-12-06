@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
+import { ExplorePage } from './pages/explore.js';
 import { GraphPage } from './pages/graph.js';
 import { OverviewPage } from './pages/overview.js';
 import { TaskPage } from './pages/task.js';
@@ -29,7 +30,20 @@ const graphRoute = createRoute({
   component: GraphPage,
 });
 
-export const routeTree = rootRoute.addChildren([overviewRoute, graphRoute, taskRoute]);
+const exploreRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/explore',
+  validateSearch: (search: Record<string, unknown>): { id?: string } =>
+    typeof search.id === 'string' && search.id !== '' ? { id: search.id } : {},
+  component: ExplorePage,
+});
+
+export const routeTree = rootRoute.addChildren([
+  overviewRoute,
+  graphRoute,
+  exploreRoute,
+  taskRoute,
+]);
 export const router = createRouter({ routeTree });
 
 declare module '@tanstack/react-router' {

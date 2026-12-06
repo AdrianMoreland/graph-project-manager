@@ -24,7 +24,7 @@ pnpm gpm check           # exit 1 on findings that are not in the baseline (use 
 pnpm gpm suppress <finding-id> --reason "..." --expires 2027-03-01
                          # accept one finding on purpose until a date (commit gpm.suppressions.json)
 pnpm gpm check --sarif gpm.sarif  # also write SARIF 2.1.0 for code scanning
-pnpm gpm serve           # roadmap viewer at http://127.0.0.1:4747
+pnpm gpm serve           # roadmap viewer and code explorer at http://127.0.0.1:4747 (Ctrl+K searches)
 pnpm gpm mcp             # read-only MCP server over stdio (neighbors, path, impact, findings, diff)
 ```
 

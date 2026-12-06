@@ -1,9 +1,13 @@
 import {
   analysisStatus,
   docResponse,
+  exploreDetail,
+  exploreIndex,
   roadmapResponse,
   type AnalysisStatus,
   type DocResponse,
+  type ExploreDetail,
+  type ExploreIndex,
   type RoadmapResponse,
 } from '@gpm/model';
 
@@ -34,5 +38,21 @@ export async function fetchAnalysis(signal?: AbortSignal): Promise<AnalysisStatu
   const parsed = analysisStatus.safeParse(await getJson('/api/analysis', signal));
   if (!parsed.success)
     throw new Error('The server sent the analysis status in an unexpected shape');
+  return parsed.data;
+}
+
+/** Fetches the search registry from the last scan; `not-run` when nothing was scanned. */
+export async function fetchExploreIndex(signal?: AbortSignal): Promise<ExploreIndex> {
+  const parsed = exploreIndex.safeParse(await getJson('/api/explore/entities', signal));
+  if (!parsed.success) throw new Error('The server sent the explorer index in an unexpected shape');
+  return parsed.data;
+}
+
+/** Fetches one entity with its direct relationships and findings. */
+export async function fetchExploreDetail(id: string, signal?: AbortSignal): Promise<ExploreDetail> {
+  const parsed = exploreDetail.safeParse(
+    await getJson(`/api/explore/entity?id=${encodeURIComponent(id)}`, signal),
+  );
+  if (!parsed.success) throw new Error('The server sent the entity in an unexpected shape');
   return parsed.data;
 }

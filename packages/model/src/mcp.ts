@@ -135,6 +135,8 @@ export const findingsOutput = z.object({
       recommendation: z.string(),
       validation: z.string(),
       suppression: z.object({ reason: z.string(), expires: z.string() }).optional(),
+      /** Entity IDs the finding is about. */
+      affected: z.array(z.string()),
       evidence: z.array(evidence),
     }),
   ),

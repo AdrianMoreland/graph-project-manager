@@ -189,7 +189,7 @@ function inside(dir: string, path: string): boolean {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 }
 
-function touches(f: { evidence: Finding['evidence'] }, path: string): boolean {
+export function touches(f: { evidence: Finding['evidence'] }, path: string): boolean {
   const prefix = path.replaceAll('\\', '/').replace(/^\.\//, '').replace(/\/$/, '');
   return f.evidence.some((e) => e.file === prefix || e.file.startsWith(`${prefix}/`));
 }
@@ -246,6 +246,7 @@ export function findingsTool(
       ...(suppression
         ? { suppression: { reason: suppression.reason, expires: suppression.expires } }
         : {}),
+      affected: f.affected,
       evidence: f.evidence,
     };
   });

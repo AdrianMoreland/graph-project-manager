@@ -2,7 +2,13 @@ import { EventEmitter } from 'node:events';
 import { existsSync, readFileSync, readdirSync, statSync, watch } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { serve } from '@hono/node-server';
-import { analysisStatus, docResponse, roadmapResponse } from '@gpm/model';
+import {
+  analysisStatus,
+  docResponse,
+  exploreDetail,
+  exploreIndex,
+  roadmapResponse,
+} from '@gpm/model';
 import {
   VERIFICATION_PATH,
   deriveOverview,
@@ -14,6 +20,7 @@ import {
 } from '@gpm/roadmap';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
+import { exploreDetailOf, exploreIndexOf } from './explore.js';
 import { staticResponse } from './static.js';
 
 export interface ServerOptions {
@@ -24,6 +31,10 @@ export interface ServerOptions {
   webDir: string;
   /** 0 picks a free port. */
   port: number;
+  /** The scanned repository and the directory holding its `.gpm/` (the `--out` of `gpm scan`); both default to `repoRoot`. */
+  scan?: { root: string; out: string };
+  /** Today as `YYYY-MM-DD` (UTC), for suppression expiry; injectable for tests. */
+  today?: () => string;
 }
 
 export interface ServerHandle {
@@ -146,6 +157,23 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
       });
     }),
   );
+
+  // The explorer reads the last saved scan, like `gpm mcp` (ADR 0008): it never scans or writes.
+  const exploreCtx = {
+    root: options.scan?.root ?? options.repoRoot,
+    out: options.scan?.out ?? options.repoRoot,
+    today: options.today ?? (() => new Date().toISOString().slice(0, 10)),
+  };
+  app.get('/api/explore/entities', (c) => {
+    const index = exploreIndexOf(exploreCtx);
+    if ('error' in index) return c.json({ error: index.error }, 500);
+    return c.json(exploreIndex.parse(index));
+  });
+  app.get('/api/explore/entity', (c) => {
+    const detail = exploreDetailOf(exploreCtx, c.req.query('id') ?? '');
+    if ('error' in detail) return c.json({ error: detail.error }, detail.status);
+    return c.json(exploreDetail.parse(detail));
+  });
 
   app.get('/api/*', (c) => c.json({ error: 'Not found' }, 404));
   app.get('*', (c) => staticResponse(options.webDir, new URL(c.req.url).pathname));
