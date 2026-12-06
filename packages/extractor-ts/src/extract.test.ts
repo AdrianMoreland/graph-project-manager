@@ -248,3 +248,21 @@ describe('tsconfig project references', () => {
     ).toBe(true);
   });
 });
+
+describe('import specifiers with a query suffix', () => {
+  let query: Extraction;
+  beforeAll(async () => {
+    query = await extract({ root: fixture('query-imports') });
+  });
+
+  it('resolves ./notes.md?raw and ./worker.ts?worker to their files instead of counting them as unresolved', () => {
+    const unresolved = query.limitations
+      .filter((l) => l.stage === 'resolve')
+      .map((l) => l.specifier);
+    expect(unresolved).toEqual(['./gone.md?raw']);
+  });
+
+  it('draws a file edge for a code module imported with a query suffix', () => {
+    expect(edge(query, 'file:src/index.ts', 'file:src/worker.ts')).toBeDefined();
+  });
+});
