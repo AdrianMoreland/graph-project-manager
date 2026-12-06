@@ -2,6 +2,7 @@ import type { ExploreDetail, ExploreFinding, ExploreIndex, McpSnapshotInfo } fro
 import { Link, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { fetchExploreDetail } from '../api.js';
+import { EgoPanel } from '../components/ego-panel.js';
 import { useExploreIndex } from '../explore-index.js';
 
 const STATUS_ORDER = { new: 0, expired: 1, baselined: 2, suppressed: 3 } as const;
@@ -201,6 +202,7 @@ function EntityView({ id }: { id: string }) {
         ) : null}
       </p>
       <SnapshotNote info={detail.snapshot} />
+      <EgoPanel id={detail.entity.id} />
       <h2>Findings ({detail.findings.length})</h2>
       {detail.findings.length === 0 ? (
         <p className="muted">None.</p>

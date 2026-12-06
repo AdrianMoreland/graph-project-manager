@@ -1,6 +1,7 @@
 import {
   roadmapResponse,
   type CheckResult,
+  type ExploreEgo,
   type ExploreIndex,
   type RoadmapResponse,
   type TaskState,
@@ -200,5 +201,67 @@ export function fixtureIndex(): ExploreIndex {
         ],
       },
     ],
+  };
+}
+
+/** The ego graph of apps/api/src/orders.ts at depth 1: main.ts uses it, it uses pricing.ts. */
+export function fixtureEgo(overrides: Partial<ExploreEgo> = {}): ExploreEgo {
+  return {
+    snapshot: { commit: 'abc1234', dirty: false, contentHash: 'h', stale: false, changedFiles: [] },
+    focus: 'file:apps/api/src/orders.ts',
+    depth: 1,
+    direction: 'both',
+    collapsed: false,
+    entities: 3,
+    relationships: 2,
+    nodes: [
+      {
+        id: 'file:apps/api/src/main.ts',
+        type: 'file',
+        label: 'apps/api/src/main.ts',
+        layer: -1,
+        x: -280,
+        y: 0,
+        members: 1,
+      },
+      {
+        id: 'file:apps/api/src/orders.ts',
+        type: 'file',
+        label: 'apps/api/src/orders.ts',
+        layer: 0,
+        x: 0,
+        y: 0,
+        members: 1,
+      },
+      {
+        id: 'file:apps/api/src/pricing.ts',
+        type: 'file',
+        label: 'apps/api/src/pricing.ts',
+        layer: 1,
+        x: 280,
+        y: 0,
+        members: 1,
+      },
+    ],
+    edges: [
+      {
+        from: 'file:apps/api/src/main.ts',
+        to: 'file:apps/api/src/orders.ts',
+        count: 1,
+        typeOnly: false,
+      },
+      {
+        from: 'file:apps/api/src/orders.ts',
+        to: 'file:apps/api/src/pricing.ts',
+        count: 1,
+        typeOnly: true,
+      },
+    ],
+    blast: {
+      files: [{ path: 'apps/api/src/main.ts', distance: 1 }],
+      packages: ['pkg:api'],
+      endpoints: 0,
+    },
+    ...overrides,
   };
 }
