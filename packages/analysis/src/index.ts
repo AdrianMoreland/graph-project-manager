@@ -22,3 +22,5 @@ export { DEAD_CODE_DETECTOR, ingestKnip } from './dead-code.js';
 export type { KnipIngest } from './dead-code.js';
 export { EXPIRY_NOTICE_DAYS, reviewSuppressions } from './suppressions.js';
 export type { SuppressedFinding, SuppressionReview } from './suppressions.js';
+export { impactOf, neighborsOf, resolveId, shortestPath } from './queries.js';
+export type { Direction, Impact } from './queries.js';
