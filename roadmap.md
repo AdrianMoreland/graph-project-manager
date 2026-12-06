@@ -728,12 +728,39 @@ detail: outline
 
 ### M9: Findings workflow and export
 size: M
-delivers: suppressions, accepted risk with expiry, annotations, SARIF export
+delivers: suppressions with a reason and a required expiry in `gpm.suppressions.json`, `gpm suppress`, SARIF 2.1.0 export and an opt-in code-scanning upload in the Action
 problem: manage findings over time without losing evidence
-exit: outline only
-detail: outline
+observable: `gpm suppress <id> --reason ...` keeps a finding out of the gate until its expiry; `gpm check --sarif out.sarif` writes a file GitHub code scanning accepts
+exit: M9.1 to M9.6 done
+limits: no regressed state; annotations are the suppression reason only (model-written ones are M15)
+detail: full
 
-- [ ] **M9.1** Outline: suppression file design, expiry, SARIF mapping · P2 · M
+- [x] **M9.1** Design: suppression file, expiry rule, gate behaviour and SARIF mapping recorded in ADR 0007 · P1 · S
+  - accept: ADR 0007 and the findings model describe the file, the gate, `gpm suppress` and the SARIF mapping
+  - verify: file `docs/adr/0007-suppressions-and-sarif.md`
+  - docs: docs/adr/0007-suppressions-and-sarif.md
+- [x] **M9.2** Suppressions file schema and loader: required expiry at most 365 days after `since`, invalid file is an error · P1 · S
+  - depends: M9.1
+  - accept: schema rejects a missing or too-late expiry; a missing file is normal, a damaged one gives no verdict
+  - verify: cmd `pnpm --filter @gpm/model test`
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+- [x] **M9.3** Gate with suppressions: active ones never fail, expired ones count as new, list expiring within 14 days and unused entries, in text and `--json` · P1 · M
+  - depends: M9.2
+  - accept: fixtures for active, expired, expiring-soon and unused; the date is passed in
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [x] **M9.4** `gpm suppress <finding-id|fingerprint> --reason --expires --by` adds or renews one entry and keeps the file sorted · P2 · S
+  - depends: M9.2
+  - accept: adding twice renews in place; an unknown finding exits 2; an expiry beyond a year is refused
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M9.5** `gpm check --sarif <file>`: SARIF 2.1.0 with rules, locations, partial fingerprints, baseline state and accepted suppressions · P1 · M
+  - depends: M9.3
+  - accept: output matches the mapping in ADR 0007 and passes a structural check of the SARIF 2.1.0 fields GitHub reads
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M9.6** Action input `sarif-upload` writes and uploads SARIF to code scanning; documented with the needed permission · P2 · S
+  - depends: M9.5
+  - accept: off by default; when on, the upload step runs even when the gate fails
+  - verify: cmd `pnpm test:action`
 
 ### M10: Framework extractors
 size: L

@@ -1,9 +1,10 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { compareToBaseline, createBaseline } from '@gpm/analysis';
+import { compareToBaseline, createBaseline, reviewSuppressions } from '@gpm/analysis';
 import { baselineFile, type BaselineFile, type Finding, type Snapshot } from '@gpm/model';
 import type { Io } from './io.js';
+import { SUPPRESSIONS_FILE, readSuppressionsFile, todayOf } from './suppress.js';
 import {
   KNIP_OPTION,
   OUT_OPTION,
@@ -196,8 +197,16 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
   const compared = compareRepository(root, snapshot, knip.findings);
   if ('error' in compared) return incomplete(compared.error);
   const { comparison, hasBaseline } = compared;
+  const suppressionsRead = readSuppressionsFile(root);
+  if (suppressionsRead.kind === 'invalid') return incomplete(suppressionsRead.reason);
+  const review = reviewSuppressions(
+    comparison,
+    suppressionsRead.kind === 'ok' ? suppressionsRead.file : undefined,
+    todayOf(io),
+  );
 
-  const failing = comparison.new.filter((f) => RANK[f.severity] >= RANK[failOn]);
+  // The gate: new findings without an active suppression, and every finding whose suppression expired.
+  const failing = review.gate.filter((f) => RANK[f.severity] >= RANK[failOn]);
   const exitCode = failing.length > 0 ? 1 : 0;
 
   if (values.json) {
@@ -221,6 +230,21 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
             resolved: comparison.resolved.length,
           },
           new: comparison.new.map(brief),
+          suppressions: {
+            file: suppressionsRead.kind === 'ok',
+            active: review.active.map((a) => ({
+              ...brief(a.finding),
+              reason: a.suppression.reason,
+              expires: a.suppression.expires,
+            })),
+            expired: review.expired.map((e) => ({
+              ...brief(e.finding),
+              reason: e.suppression.reason,
+              expired: e.suppression.expires,
+            })),
+            expiringSoon: review.expiringSoon,
+            unused: review.unused,
+          },
           resolved: comparison.resolved,
           addedDependencies: comparison.addedDependencies,
           removedDependencies: comparison.removedDependencies,
@@ -233,11 +257,25 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
     return exitCode;
   }
 
-  for (const f of comparison.new) {
-    io.out(`NEW  ${f.severity.toUpperCase().padEnd(8)}${f.ruleId}  ${f.title}\n`);
+  const activeBy = new Map(review.active.map((a) => [a.finding.fingerprint, a.suppression]));
+  const expiredBy = new Map(review.expired.map((e) => [e.finding.fingerprint, e.suppression]));
+  const printFinding = (tag: string, f: Finding, note = '') => {
+    io.out(`${tag} ${f.severity.toUpperCase().padEnd(8)}${f.ruleId}  ${f.title}${note}\n`);
     for (const ev of f.evidence.slice(0, 5))
       io.out(`       ${ev.file}:${ev.startLine}  ${ev.text ?? ''}\n`);
+  };
+  for (const f of comparison.new) {
+    const active = activeBy.get(f.fingerprint);
+    if (active)
+      io.out(`SUPP ${f.ruleId}  ${f.title} (until ${active.expires}: ${active.reason})\n`);
+    else if (!expiredBy.has(f.fingerprint)) printFinding('NEW ', f);
   }
+  for (const e of review.expired)
+    printFinding(
+      'EXPD',
+      e.finding,
+      ` (suppression expired ${e.suppression.expires}: ${e.suppression.reason})`,
+    );
   for (const r of comparison.resolved)
     io.out(`GONE ${r.severity.toUpperCase().padEnd(8)}${r.ruleId}  ${r.title}\n`);
   for (const d of comparison.addedDependencies)
@@ -250,8 +288,17 @@ export async function checkCommand(args: string[], io: Io): Promise<number> {
     );
   if (comparison.resolved.length > 0)
     io.out('Some baseline findings are fixed; run gpm baseline update to drop them.\n');
+  for (const s of review.expiringSoon)
+    io.out(
+      `Expires soon: ${s.ruleId} ${s.fingerprint} on ${s.expires}; renew with gpm suppress or fix it.\n`,
+    );
+  for (const s of review.unused)
+    io.out(
+      `Unused suppression: ${s.ruleId} ${s.fingerprint} matches no current finding; remove it from ${SUPPRESSIONS_FILE}.\n`,
+    );
   io.out(
     `${comparison.new.length} new, ${comparison.existing.length} existing, ${comparison.resolved.length} resolved. ` +
+      (review.active.length > 0 ? `${review.active.length} suppressed. ` : '') +
       `${exitCode === 0 ? 'OK' : `FAIL: ${failing.length} new finding${failing.length === 1 ? '' : 's'} at ${failOn} or above`}\n`,
   );
   if (snapshot.coverage.importsUnresolved > 0) {

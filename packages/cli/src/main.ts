@@ -17,6 +17,7 @@ import { hookCommand } from './hook.js';
 import { prCommentCommand } from './pr-comment.js';
 import { reportCommand } from './report-command.js';
 import { findingsCommand, scanCommand } from './scan.js';
+import { suppressCommand } from './suppress.js';
 import { verifyCommand } from './verify.js';
 import { getVersion } from './version.js';
 
@@ -28,10 +29,11 @@ Commands:
   scan [path] [--out dir]                                        read the repository into .gpm/snapshots/latest.json
   report [path] [--out dir] [--knip file]                        write the static report to .gpm/report/index.html
   findings [path] [--knip file]                                  list the findings of the latest snapshot
-  check [path] [--fail-on error|warning] [--json] [--knip file]  scan and fail on findings not in the baseline
+  check [path] [--fail-on error|warning] [--json] [--sarif file] scan and fail on new or expired-suppression findings
   diff [path] [--base-snapshot file] [--json]                    what changed against the baseline or a saved snapshot
   pr-comment [path] [--base-snapshot file] [--knip file]                     markdown impact summary on stdout (never posts)
   baseline update [path] [--knip file]                           accept today's findings as the baseline (gpm.baseline.json)
+  suppress <finding> --reason text [--expires date] [--by name]  accept one finding on purpose until a date (gpm.suppressions.json)
   hook install|uninstall [path]                                  regenerate the report after every commit
   roadmap lint [file]                                            check roadmap.md (default: ./roadmap.md)
   verify <task-id...|--done|--all> [--roadmap file]              run the tasks' verify checks, record results in .gpm/verification.json
@@ -76,6 +78,8 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
       return baselineCommand(rest, io);
     case 'hook':
       return hookCommand(rest, io);
+    case 'suppress':
+      return suppressCommand(rest, io);
     case 'verify':
       return verifyCommand(rest, io);
     case 'serve':
