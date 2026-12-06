@@ -29,7 +29,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         node-version: 22.12.0
     # The analyser's own pnpm version, run through npx, so the calling repo's pnpm setup is not touched.
@@ -42,7 +42,7 @@ runs:
         npx --yes "$PNPM" --filter "@gpm/cli..." build
     - name: Restore the main-branch snapshot
       if: inputs.cache-base == 'true' && startsWith(github.event_name, 'pull_request')
-      uses: actions/cache/restore@v4
+      uses: actions/cache/restore@v5
       with:
         path: ${{ runner.temp }}/gpm-base/latest.json
         key: gpm-main-${{ github.event.pull_request.base.sha }}
@@ -62,13 +62,13 @@ runs:
       run: node "${{ github.action_path }}/run.mjs"
     - name: Cache the main-branch snapshot
       if: inputs.cache-base == 'true' && github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
-      uses: actions/cache/save@v4
+      uses: actions/cache/save@v5
       with:
         path: ${{ runner.temp }}/gpm-base/latest.json
         key: gpm-main-${{ github.sha }}
     - name: Upload the report
       if: always()
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
         name: gpm-report
         path: ${{ runner.temp }}/gpm/.gpm/report/index.html
