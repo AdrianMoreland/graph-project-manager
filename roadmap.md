@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · next: the repository goes public (MIT), tag `v0`, and Goldilocks runs the gate · open: M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
+**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · next: M16 (fixes found on Goldilocks) · open: M5.5 · deliberately deferred: interactive explorer (M13), verification states in the UI (M12), M8, M9, M11, M15 outlines
 
 ## How to read this
 
@@ -672,6 +672,35 @@ detail: full
   - depends: M14.4
   - accept: a pull request run restores the main snapshot and `gpm diff` uses it; a cache miss falls back to the baseline
   - verify: file `.github/workflows/ci.yml`
+
+### M16: Goldilocks hardening
+size: M
+stage: v1
+delivers: fixes for the faults found by running gpm on Goldilocks in CI
+problem: the first real outside repository showed crashes, missed imports, a hook that never runs and a wrong contract package
+observable: on Goldilocks, `gpm diff --json | head` exits quietly, `?raw` imports resolve, knip unused files appear as findings and apps/web is no contract package
+run: `pnpm gpm check ../goldilocks`
+exit: all five tasks done; Goldilocks baseline regenerated and its pinned Action bumped
+limits: one pull request per task; no new analysis
+detail: full
+
+- [x] **M16.1** A closed output pipe (`gpm diff --json | head`) ends the process quietly with exit code 0 instead of an unhandled EPIPE error · P1 · S
+  - accept: a broken-pipe error on stdout exits 0; any other write error is rethrown
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M16.2** `gpm hook install` puts its block before a final `exit` in an existing post-commit hook, so the block runs · P1 · S
+  - accept: a hook ending in `exit 0` gets the block before that line; reinstall and uninstall leave the rest unchanged
+  - verify: cmd `pnpm --filter @gpm/cli test`
+- [ ] **M16.3** Import specifiers with a query or loader suffix (`./a.md?raw`, `./w.ts?worker`) resolve to their file instead of counting as unresolved · P1 · S
+  - accept: a fixture importing `./a.md?raw` has no unresolved import; a missing `./b.md?raw` is still unresolved
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
+- [ ] **M16.4** Unused files from a real knip 6 JSON report become `dead-code/unused-file` findings · P2 · S
+  - depends: M7.2
+  - accept: a fixture captured from knip 6 on Goldilocks yields its unused files as findings with file evidence
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+- [ ] **M16.5** A schema name exported by two packages no longer makes both contract packages; the package the DTO imports the schema from wins · P2 · M
+  - depends: M10.4
+  - accept: a fixture where two packages export the same schema name marks only the imported one as the contract package
+  - verify: cmd `pnpm --filter @gpm/extractor-ts test`
 
 ### M7: Quality metrics and dead code
 size: L
