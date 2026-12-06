@@ -38,6 +38,7 @@ Commands:
   roadmap lint [file]                                            check roadmap.md (default: ./roadmap.md)
   verify <task-id...|--done|--all> [--roadmap file]              run the tasks' verify checks, record results in .gpm/verification.json
   serve [--roadmap file] [--port n] [--web dir]                  local roadmap viewer on 127.0.0.1 (default port 4747)
+  mcp [path] [--out dir] [--knip file]                           read-only MCP server over stdio for agents (latest snapshot)
   --version, --help
 `;
 
@@ -84,6 +85,9 @@ export async function main(argv: readonly string[], io: Io): Promise<number> {
       return verifyCommand(rest, io);
     case 'serve':
       return serveCommand(rest, io);
+    case 'mcp':
+      // Loaded on demand: the protocol SDK is only needed by this command.
+      return (await import('./mcp/server.js')).mcpCommand(rest, io);
     default:
       return usageError(io, `Unknown command: ${command}`);
   }
