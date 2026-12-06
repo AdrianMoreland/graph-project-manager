@@ -2,7 +2,7 @@
 
 Single source of truth for what to build and in what order. The product's own roadmap viewer reads this file, so the `## Milestones` and `## Open decisions` sections follow the strict format in [roadmap-integration](docs/architecture/roadmap-integration.md). Everything else is free prose.
 
-**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · M12 done (verification states in the viewer and CI) · M9 done (suppressions with expiry, SARIF export and code-scanning upload) · M15.1 done (read-only MCP server `gpm mcp`, ADR 0008) · next: to be chosen from M13, M5.5; M15.2 waits on OD9 · open: M5.5 · deliberately deferred: interactive explorer (M13), M8, M11, M15.2 outline
+**Last consolidated:** 2026-12-05 · MVP scope reached · done and verified by running them: M0 to M3, M5, M6, M7.2, M10.1 to M10.3, M10.4 to M10.7, M14.1 to M14.3, M1 (M1.9 runs in CI), most of M2 · M14 done (the Action gates this repo's pull requests and diffs against the cached main snapshot) · Goldilocks runs the gate in CI · M16 done (fixes found on Goldilocks) · M12 done (verification states in the viewer and CI) · M9 done (suppressions with expiry, SARIF export and code-scanning upload) · M15.1 done (read-only MCP server `gpm mcp`, ADR 0008) · OD2 and OD3 decided (ADR 0009) · next: M13 interactive explorer (planned in full), then M5.5; M15.2 waits on OD9 · open: M5.5 · deliberately deferred: M8, M11, M15.2 outline
 
 ## How to read this
 
@@ -76,7 +76,7 @@ Single source of truth for what to build and in what order. The product's own ro
 ### Assumptions (not yet validated)
 - AS1. Finally and Goldilocks scan in tens of seconds, not minutes. Checked in M3.
 - AS2. The pinned TS 6.x compiler API resolves path aliases and workspace packages in these repos. Checked in M3.3 and M3.5.
-- AS3. Cytoscape.js renders the package graph and an ego graph acceptably; the full file graph may need collapsing. Decided by the spike in M3.9.
+- AS3. Cytoscape.js renders the package graph and an ego graph acceptably; the full file graph may need collapsing. Checked by the M13 spike (ADR 0009): drawing is fast when positions are given; the layout is the cost.
 
 ### Rejected alternatives
 - Graph database (Neo4j and similar): query patterns are traversals over thousands of nodes; in-memory graphs over JSON snapshots suffice ([ADR 0001](docs/adr/0001-local-first-file-snapshots.md)).
@@ -107,7 +107,7 @@ Single source of truth for what to build and in what order. The product's own ro
 - Honest: unsupported or unresolved input produces explicit limitations and coverage numbers, never implied completeness.
 - Roadmap view works with no analysis data and no database.
 - Accessibility: keyboard-navigable lists and matrix, no colour-only encodings.
-- **Performance targets (proposed, to be agreed in OD2 after M3 measurement):** scan of Finally ≤ 30 s cold on the owner's machine; UI interactive (≤ 100 ms response to selection) on graphs up to 5,000 nodes after collapse; roadmap page ≤ 1 s.
+- **Performance targets (agreed in OD2, 2026-12-06, [ADR 0009](docs/adr/0009-explorer-graph-library.md)):** scan of Finally ≤ 30 s cold on the owner's machine; UI interactive (≤ 100 ms response to selection) on graphs up to 5,000 nodes after collapse; roadmap page ≤ 1 s.
 
 ### Supported environments
 Windows 10 (primary), macOS/Linux expected to work; Node active LTS; git ≥ 2.x on PATH; a modern evergreen browser.
@@ -270,7 +270,7 @@ Versions: use the current stable release at M0, pin in the lockfile, record in M
 | Server | small Node HTTP server (Hono is the default candidate, confirm in M0) | read-only JSON API + SSE + static SPA | |
 | Web | React + Vite; router decided in M1 (TanStack Router as in Finally by default) | | |
 | Report diagrams | Own SVG generator in `@gpm/report` following the editorial diagram conventions (ranked layers, orthogonal connectors, one accent, node budget) | static, no JavaScript, deterministic output; the conventions give the visual rules and a geometry check | package counts outgrow the node budget |
-| Interactive graph (M13) | Cytoscape.js (used for the task graph today); Sigma.js is the fallback | decided by a spike on a large snapshot (OD3) | M13 starts |
+| Interactive graph (M13) | Cytoscape.js with positions computed by gpm (ranked layers, preset layout); Sigma.js is the fallback | spike on the Goldilocks snapshot: given positions draw 2,024 nodes in 0.6 s, the built-in force layout takes 36 s ([ADR 0009](docs/adr/0009-explorer-graph-library.md)) | a view above 5,000 nodes after collapsing |
 | Storage | JSON snapshots in `.gpm/` + tracked `gpm.baseline.json` | no DB until a query pattern needs one ([ADR 0001](docs/adr/0001-local-first-file-snapshots.md)) | multi-snapshot queries too slow |
 | Test oracle | dependency-cruiser (devDependency, tests only) | independent cross-check of import edges | |
 | Cycles | own Tarjan SCC | tiny, deterministic, testable | |
@@ -866,24 +866,47 @@ detail: full
 ### M13: Interactive explorer
 size: L
 delivers: search, ego graph with blast radius, interactive package matrix, URL-held selection and dense-graph handling in the web app, on top of the snapshot and findings the report already uses
-problem: navigate large graphs and follow a finding across views without regenerating a report
-exit: outline only; the static report decides which interactions are actually missing
-detail: outline
+problem: the static report shows packages, not files, cannot search 2,000 entities, and cannot answer "what does this file touch" or follow a finding across views without the CLI or MCP server
+observable: `gpm serve` has an Explore section: ⌘K finds any package, file, finding or task; an entity page shows its ego graph with depth control and blast radius; a finding opens on the graph and on its source lines; the URL restores every selection
+exit: M13.1 to M13.6 done; the selection target from OD2 measured on the Goldilocks snapshot
+detail: full
 
 - [ ] **M13.1** Entity registry and search (⌘K) over packages, files, findings, tasks · P2 · M
-- [ ] **M13.2** Ego graph with direct dependencies, dependents and transitive blast radius, depth control; graph library decided by a spike on a large snapshot (OD3) · P2 · M
+  - accept: the server answers `/api/explore/entities` from `.gpm/snapshots/latest.json` (read-only, never scans; snapshot hash and `stale` flag as in ADR 0008; a clear empty state when no scan exists); ⌘K or Ctrl+K opens a keyboard-only search dialog that ranks exact ID, then path or name prefix, then substring, over packages, files, findings and roadmap tasks; choosing a result opens its page (an entity page with kind, path, package, findings and direct imports in both directions, or the task page); under 50 ms per keystroke on the Goldilocks registry
+  - verify: cmd `pnpm --filter @gpm/web test`
+  - verify: cmd `pnpm --filter @gpm/cli test`
+  - docs: docs/adr/0009-explorer-graph-library.md
+- [ ] **M13.2** Ego graph with direct dependencies, dependents and transitive blast radius, depth control · P2 · M
+  - depends: M13.1
+  - accept: the entity page draws a Cytoscape ego graph with positions from a pure ranked-layer layout (dependents left, focus, dependencies right; same input, same positions); depth 1 to 3 and direction (both, in, out) controls; a blast-radius toggle highlights `impactOf` and lists the affected files and packages; over 300 nodes the view collapses by package before drawing; every node is reachable from a list as well as the canvas
+  - verify: cmd `pnpm --filter @gpm/analysis test`
+  - verify: cmd `pnpm --filter @gpm/web test`
 - [ ] **M13.3** Interactive package and folder matrix with drill-down to import evidence · P2 · M
+  - depends: M13.1
+  - accept: a matrix page with packages or top folders on both axes, counts per cell, keyboard navigation and no colour-only encoding; selecting a cell lists the import edges behind it with file, lines and import kind; a cycle cell is marked with a word and a symbol as well as the accent
+  - verify: cmd `pnpm --filter @gpm/web test`
 - [ ] **M13.4** Selection held in the URL; breadcrumbs; finding to graph to file navigation · P2 · M
+  - depends: M13.2
+  - accept: entity, depth, direction, blast radius and matrix cell are URL search params, so reload and back restore the view; breadcrumbs show the path taken; a finding opens on the graph with its edges marked and lists its evidence as file and lines; the e2e suite covers search to entity to finding to back
+  - verify: cmd `pnpm --filter @gpm/web test`
+  - verify: cmd `pnpm test:e2e`
 - [ ] **M13.5** Dense-graph handling: collapse by package or directory, edge filtering, stable layout seed · P2 · M
+  - depends: M13.2
+  - accept: compound nodes collapse and expand by package or directory; edges filter by kind (static, dynamic, re-export, type-only, framework edges); the layout is deterministic across reloads; selecting a node responds within 100 ms on the Goldilocks snapshot collapsed by package, measured and written into ADR 0009
+  - verify: cmd `pnpm --filter @gpm/web test`
+  - docs: docs/adr/0009-explorer-graph-library.md
 - [ ] **M13.6** Link roadmap tasks to graph context where a task names an entity · P2 · S
+  - depends: M13.1
+  - accept: a task whose text or `verify: file` names a path or ID in the snapshot links to that entity page; the entity page lists the tasks that name it; unknown names stay plain text
+  - verify: cmd `pnpm --filter @gpm/web test`
 
 ## Open decisions
 
 - [x] **OD1** CI host: GitHub Actions; the repository is on GitHub and becomes public once the Action is proven (blocks M0.4 and M6.4)
   - blocks: M0.4
-- [ ] **OD2** Agree performance targets (proposed values in section 3). Measured 2026-10-18: scanning Finally (351 files, 10 packages) takes about 4 to 5 s cold; this repo (113 files) under 1 s
+- [x] **OD2** Agree performance targets (proposed values in section 3). Measured 2026-10-18: scanning Finally (351 files, 10 packages) takes about 4 to 5 s cold; this repo (113 files) under 1 s
   - blocks: M13.5
-- [ ] **OD3** Graph library: Cytoscape.js or Sigma.js, decided by the M3.9 spike
+- [x] **OD3** Graph library: Cytoscape.js, with positions computed by gpm; Sigma.js only above 5,000 nodes after collapsing (spike on the Goldilocks snapshot, [ADR 0009](docs/adr/0009-explorer-graph-library.md), decided 2026-12-06)
   - blocks: M13.2
 - [x] **OD4** Type-only cycles are warnings, value-level cycles are errors (implemented in the cycle detector, M3.6)
   - blocks: M3.6
