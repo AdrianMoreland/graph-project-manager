@@ -68,7 +68,7 @@ runs:
         key: gpm-main-${{ github.sha }}
     - name: Upload the report
       if: always()
-      uses: actions/upload-artifact@v5
+      uses: actions/upload-artifact@v6
       with:
         name: gpm-report
         path: ${{ runner.temp }}/gpm/.gpm/report/index.html
