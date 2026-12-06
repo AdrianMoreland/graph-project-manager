@@ -19,6 +19,24 @@ const snapshot = snap({
   ],
 });
 
+describe('ingestKnip with a knip 5 report', () => {
+  /** Real output of `knip --reporter json` (knip 5.88.1): unused files sit in a top-level `files` list. */
+  const knip5 = knipReport.parse(
+    JSON.parse(
+      readFileSync(fileURLToPath(new URL('../test-data/knip5-demo.json', import.meta.url)), 'utf8'),
+    ),
+  );
+
+  it('reads the unused files from the top-level list as well as the unused export', () => {
+    const { findings, skipped } = ingestKnip(knip5, snapshot);
+    expect(skipped).toBe(0);
+    expect(findings.map((f) => `${f.ruleId} ${f.evidence[0]?.file}`)).toEqual([
+      'dead-code/unused-export src/lib.ts',
+      'dead-code/unused-file src/orphan.ts',
+    ]);
+  });
+});
+
 describe('ingestKnip', () => {
   it('turns the unused file, export and dependency into heuristic findings with evidence', () => {
     const { findings, skipped } = ingestKnip(demo, snapshot);

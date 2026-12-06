@@ -103,6 +103,7 @@ export function ingestKnip(report: KnipReport, snapshot: Snapshot): KnipIngest {
     });
   };
 
+  for (const file of report.files) add('unused-file', file, file, undefined, undefined);
   for (const issue of report.issues) {
     for (const item of issue.files) add('unused-file', issue.file, item.name, undefined, undefined);
     for (const item of issue.exports)

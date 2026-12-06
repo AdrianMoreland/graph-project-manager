@@ -1,0 +1,1 @@
+{"files":["src/orphan.ts"],"issues":[{"file":"src/lib.ts","dependencies":[],"devDependencies":[],"optionalPeerDependencies":[],"unlisted":[],"binaries":[],"unresolved":[],"exports":[{"name":"unusedExport","line":2,"col":14,"pos":36}],"types":[],"enumMembers":{},"duplicates":[],"catalog":[]}]}

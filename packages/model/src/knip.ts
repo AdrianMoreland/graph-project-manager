@@ -18,10 +18,12 @@ const knipIssue = z.looseObject({
 });
 
 /**
- * The part of `knip --reporter json` that gpm reads (checked against knip 6.42). Unknown keys are
+ * The part of `knip --reporter json` that gpm reads (checked against knip 5.88 and 6.42). Unknown keys are
  * kept out of the way, not rejected, so a newer knip with extra issue types still parses.
  */
 export const knipReport = z.looseObject({
+  /** knip 5 lists unused files here, as repo-relative paths; knip 6 puts them in `issues[].files`. */
+  files: z.array(z.string().min(1)).default([]),
   issues: z.array(knipIssue),
 });
 
