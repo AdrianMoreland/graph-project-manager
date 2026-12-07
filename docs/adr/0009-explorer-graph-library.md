@@ -20,6 +20,7 @@ Drawing is not the bottleneck at this size; the layout is. With positions suppli
 ## Decision
 - **Library.** The explorer uses Cytoscape.js. Sigma.js is the fallback, only if a view still shows more than 5,000 nodes after collapsing.
 - **Layout is computed by gpm, not by the library.** Views pass positions to Cytoscape's `preset` layout. The ego graph uses ranked layers (dependents on one side, the focus in the middle, dependencies on the other), the same convention as the report's diagrams. Positions are a pure function of the snapshot and the view's inputs, so the same selection always draws the same picture. Cytoscape's force layouts are not used for graphs above 300 nodes.
+- **Drawing rules found while building M13.2.** Connectors are orthogonal (`taxi`), as in the report; Cytoscape 3.34 hides the source nodes when `bezier` edges meet label-sized nodes. A layer with more than 24 nodes wraps into side-by-side sub-columns, so a busy file (about 170 direct users in Goldilocks) draws wide rather than thousands of pixels tall.
 - **Collapse with compound nodes.** Collapsing by package or directory (M13.5) uses Cytoscape compound nodes, which Sigma does not have.
 - **Performance targets (OD2).** Scan of Finally within 30 s cold on the owner's machine; within 100 ms response to a selection on graphs up to 5,000 nodes after collapsing; roadmap page within 1 s.
 

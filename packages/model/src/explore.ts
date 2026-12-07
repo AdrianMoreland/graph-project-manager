@@ -40,3 +40,45 @@ export type ExploreEntity = z.infer<typeof exploreEntity>;
 export type ExploreFinding = z.infer<typeof exploreFinding>;
 export type ExploreIndex = z.infer<typeof exploreIndex>;
 export type ExploreDetail = z.infer<typeof exploreDetail>;
+
+/** An ego graph around one entity, laid out by gpm (ADR 0009), with its blast radius when it has one. */
+export const exploreEgo = z.object({
+  snapshot: mcpSnapshotInfo,
+  focus: z.string(),
+  depth: z.number().int().min(1).max(3),
+  direction: z.enum(['out', 'in', 'both']),
+  collapsed: z.boolean(),
+  /** Entities and relationships before collapsing. */
+  entities: z.number().int().min(0),
+  relationships: z.number().int().min(0),
+  nodes: z.array(
+    z.object({
+      id: z.string(),
+      /** Entity type, or `group` for a collapsed package. */
+      type: z.string(),
+      label: z.string(),
+      layer: z.number().int(),
+      x: z.number(),
+      y: z.number(),
+      members: z.number().int().min(1),
+    }),
+  ),
+  edges: z.array(
+    z.object({
+      from: z.string(),
+      to: z.string(),
+      count: z.number().int().min(1),
+      typeOnly: z.boolean(),
+    }),
+  ),
+  /** Every file that imports the focus, directly or not (`impactOf`); null for entities that are not files or packages. */
+  blast: z
+    .object({
+      files: z.array(z.object({ path: z.string(), distance: z.number().int().min(1) })),
+      packages: z.array(z.string()),
+      endpoints: z.number().int().min(0),
+    })
+    .nullable(),
+});
+
+export type ExploreEgo = z.infer<typeof exploreEgo>;

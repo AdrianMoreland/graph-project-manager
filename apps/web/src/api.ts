@@ -2,11 +2,13 @@ import {
   analysisStatus,
   docResponse,
   exploreDetail,
+  exploreEgo,
   exploreIndex,
   roadmapResponse,
   type AnalysisStatus,
   type DocResponse,
   type ExploreDetail,
+  type ExploreEgo,
   type ExploreIndex,
   type RoadmapResponse,
 } from '@gpm/model';
@@ -54,5 +56,18 @@ export async function fetchExploreDetail(id: string, signal?: AbortSignal): Prom
     await getJson(`/api/explore/entity?id=${encodeURIComponent(id)}`, signal),
   );
   if (!parsed.success) throw new Error('The server sent the entity in an unexpected shape');
+  return parsed.data;
+}
+
+/** Fetches the ego graph around one entity, laid out by the server. */
+export async function fetchExploreEgo(
+  id: string,
+  depth: number,
+  direction: 'out' | 'in' | 'both',
+  signal?: AbortSignal,
+): Promise<ExploreEgo> {
+  const query = new URLSearchParams({ id, depth: String(depth), direction });
+  const parsed = exploreEgo.safeParse(await getJson(`/api/explore/ego?${query}`, signal));
+  if (!parsed.success) throw new Error('The server sent the ego graph in an unexpected shape');
   return parsed.data;
 }

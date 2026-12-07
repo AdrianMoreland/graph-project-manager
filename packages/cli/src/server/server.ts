@@ -6,6 +6,7 @@ import {
   analysisStatus,
   docResponse,
   exploreDetail,
+  exploreEgo,
   exploreIndex,
   roadmapResponse,
 } from '@gpm/model';
@@ -20,7 +21,7 @@ import {
 } from '@gpm/roadmap';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { exploreDetailOf, exploreIndexOf } from './explore.js';
+import { exploreDetailOf, exploreEgoOf, exploreIndexOf } from './explore.js';
 import { staticResponse } from './static.js';
 
 export interface ServerOptions {
@@ -173,6 +174,18 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
     const detail = exploreDetailOf(exploreCtx, c.req.query('id') ?? '');
     if ('error' in detail) return c.json({ error: detail.error }, detail.status);
     return c.json(exploreDetail.parse(detail));
+  });
+  app.get('/api/explore/ego', (c) => {
+    const dir = c.req.query('direction');
+    const direction = dir === 'in' || dir === 'out' ? dir : 'both';
+    const ego = exploreEgoOf(
+      exploreCtx,
+      c.req.query('id') ?? '',
+      Number(c.req.query('depth') ?? 1),
+      direction,
+    );
+    if ('error' in ego) return c.json({ error: ego.error }, ego.status);
+    return c.json(exploreEgo.parse(ego));
   });
 
   app.get('/api/*', (c) => c.json({ error: 'Not found' }, 404));

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { exploreDetail, exploreIndex } from '@gpm/model';
+import { exploreDetail, exploreEgo, exploreIndex } from '@gpm/model';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { layeredPair, sandbox, type Sandbox } from '../diff-scenario.js';
 import { startServer, type ServerHandle } from './server.js';
@@ -84,5 +84,39 @@ describe('explorer API', () => {
     const r = await get('/api/explore/entity?id=file:nope.ts');
     expect(r.status).toBe(404);
     expect(JSON.stringify(r.body)).toContain('not in the snapshot');
+  });
+
+  it('answers an ego graph with positions, labels and the blast radius', async () => {
+    await box.run(['scan']);
+    const q = (extra: string) =>
+      get(`/api/explore/ego?id=${encodeURIComponent('pkg:@ly/util')}${extra}`);
+    const r = await q('&depth=2&direction=both');
+    expect(r.status).toBe(200);
+    const ego = exploreEgo.parse(r.body);
+    expect(ego).toMatchObject({
+      focus: 'pkg:@ly/util',
+      depth: 2,
+      direction: 'both',
+      collapsed: false,
+    });
+    const focus = ego.nodes.find((n) => n.id === ego.focus);
+    expect(focus).toMatchObject({ layer: 0, x: 0, label: '@ly/util', type: 'package' });
+    expect(ego.nodes.some((n) => n.layer < 0)).toBe(true);
+    expect(ego.blast?.files.map((f) => f.path)).toContain(APP);
+    // Same request, same picture.
+    expect(exploreEgo.parse((await q('&depth=2&direction=both')).body).nodes).toEqual(ego.nodes);
+    // Depth is clamped, an unknown direction means both, an external package has no blast radius.
+    expect(exploreEgo.parse((await q('&depth=9&direction=sideways')).body)).toMatchObject({
+      depth: 3,
+      direction: 'both',
+    });
+    const ext = ego.nodes.find((n) => n.type === 'external');
+    if (ext) {
+      const e = exploreEgo.parse(
+        (await get(`/api/explore/ego?id=${encodeURIComponent(ext.id)}`)).body,
+      );
+      expect(e.blast).toBeNull();
+    }
+    expect((await get('/api/explore/ego?id=file:nope.ts')).status).toBe(404);
   });
 });

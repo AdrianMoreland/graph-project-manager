@@ -158,5 +158,11 @@ export type {
   NeighborsOutput,
   PathOutput,
 } from './mcp.js';
-export { exploreDetail, exploreEntity, exploreIndex } from './explore.js';
-export type { ExploreDetail, ExploreEntity, ExploreFinding, ExploreIndex } from './explore.js';
+export { exploreDetail, exploreEgo, exploreEntity, exploreIndex } from './explore.js';
+export type {
+  ExploreDetail,
+  ExploreEgo,
+  ExploreEntity,
+  ExploreFinding,
+  ExploreIndex,
+} from './explore.js';

@@ -4,7 +4,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetExploreIndex } from '../explore-index.js';
 import { routeTree } from '../router.js';
-import { fixtureIndex, fixtureResponse } from '../test-fixtures.js';
+import { fixtureEgo, fixtureIndex, fixtureResponse } from '../test-fixtures.js';
+
+vi.mock('cytoscape', () => ({
+  default: () => ({ on: () => undefined, destroy: () => undefined }),
+}));
 
 const FILE = 'file:apps/api/src/orders.ts';
 
@@ -57,6 +61,7 @@ function serve(index: ExploreIndex) {
     if (url === '/api/explore/entities') return Response.json(index);
     if (url === `/api/explore/entity?id=${encodeURIComponent(FILE)}`)
       return Response.json(detail());
+    if (url.startsWith('/api/explore/ego?')) return Response.json(fixtureEgo());
     return Response.json({ error: 'Not found' }, { status: 404 });
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -108,6 +113,7 @@ describe('explore page', () => {
     expect(screen.getByRole('link', { name: 'apps/api/src/pricing.ts' })).toBeTruthy();
     expect(screen.getByText('line 3')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Findings (1)' })).toBeTruthy();
+    expect(await screen.findByText(/3 entities, 2 relationships/)).toBeTruthy();
   });
 
   it('says so when an entity is not in the scan', async () => {
