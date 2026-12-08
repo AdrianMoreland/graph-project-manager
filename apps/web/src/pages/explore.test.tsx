@@ -55,9 +55,18 @@ function detail(): ExploreDetail {
   };
 }
 
+/** The first fixture task now names one file in the snapshot and one that is not. */
+function withNamingTask(data: ReturnType<typeof fixtureResponse>) {
+  const task = data.roadmap.milestones[0]!.tasks[0]!;
+  task.accept = 'splits `apps/api/src/orders.ts` and `ghost/missing.ts`';
+  task.verify = [{ kind: 'file', path: 'apps/api/src/orders.ts' }];
+  task.title = `${task.title} for \`apps/api/src/orders.ts\``;
+  return data;
+}
+
 function serve(index: ExploreIndex) {
   const fetchMock = vi.fn(async (url: string) => {
-    if (url === '/api/roadmap') return Response.json(fixtureResponse());
+    if (url === '/api/roadmap') return Response.json(withNamingTask(fixtureResponse()));
     if (url === '/api/explore/entities') return Response.json(index);
     if (url === `/api/explore/entity?id=${encodeURIComponent(FILE)}`)
       return Response.json(detail());
@@ -116,6 +125,37 @@ describe('explore page', () => {
     expect(screen.getByText('line 3')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Findings (1)' })).toBeTruthy();
     expect(await screen.findByText(/3 entities, 2 relationships/)).toBeTruthy();
+  });
+
+  it('lists the roadmap tasks that name the entity', async () => {
+    serve(fixtureIndex());
+    open(`/explore?id=${encodeURIComponent(FILE)}`);
+    expect(await screen.findByRole('heading', { name: 'Roadmap tasks (1)' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /M0\.1/ })).toBeTruthy();
+  });
+
+  it("links a task's known names to their pages and leaves unknown names as text", async () => {
+    serve(fixtureIndex());
+    open('/tasks/M0.1');
+    const link = (await screen.findAllByRole('link', { name: 'apps/api/src/orders.ts' }))[0]!;
+    expect(link.getAttribute('href')).toContain(encodeURIComponent(FILE));
+    expect(screen.queryByRole('link', { name: 'ghost/missing.ts' })).toBeNull();
+    expect(screen.getByText('ghost/missing.ts')).toBeTruthy();
+  });
+
+  it('links a backticked name in the task title and a verify file path', async () => {
+    serve(fixtureIndex());
+    open('/tasks/M0.1');
+    const heading = await screen.findByRole('heading', { level: 1 });
+    expect(
+      (await within(heading).findByRole('link', { name: 'apps/api/src/orders.ts' })).getAttribute(
+        'href',
+      ),
+    ).toContain(encodeURIComponent(FILE));
+    const check = screen.getByText(/file exists:/).closest('li')!;
+    expect(
+      within(check).getByRole('link', { name: 'apps/api/src/orders.ts' }).getAttribute('href'),
+    ).toContain(encodeURIComponent(FILE));
   });
 
   it('draws the graph on a finding and lists its evidence as file and lines', async () => {

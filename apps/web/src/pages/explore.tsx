@@ -1,10 +1,18 @@
-import type { ExploreDetail, ExploreFinding, ExploreIndex, McpSnapshotInfo } from '@gpm/model';
+import type {
+  ExploreDetail,
+  ExploreEntity,
+  ExploreFinding,
+  ExploreIndex,
+  McpSnapshotInfo,
+} from '@gpm/model';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { fetchExploreDetail } from '../api.js';
 import { EgoPanel } from '../components/ego-panel.js';
 import { useExploreIndex } from '../explore-index.js';
 import { openEntity, type ExploreSearch } from '../lib/explore-search.js';
+import { namesIn, resolveEntity } from '../lib/task-entities.js';
+import { useRoadmap } from '../roadmap-context.js';
 
 const STATUS_ORDER = { new: 0, expired: 1, baselined: 2, suppressed: 3 } as const;
 
@@ -224,7 +232,41 @@ function EdgeList({ detail, direction }: { detail: ExploreDetail; direction: 'ou
   );
 }
 
-function EntityView({ id, search }: { id: string; search: ExploreSearch }) {
+/** Roadmap tasks that name this entity in their title, accept text or `verify: file` path. */
+function TaskList({ entityId, entities }: { entityId: string; entities: ExploreEntity[] }) {
+  const { index } = useRoadmap();
+  const tasks = [...index.tasks.values()].filter((t) =>
+    namesIn(t).some((name) => resolveEntity(name, entities)?.id === entityId),
+  );
+  return (
+    <>
+      <h2>Roadmap tasks ({tasks.length})</h2>
+      {tasks.length === 0 ? (
+        <p className="muted">None name this.</p>
+      ) : (
+        <ul className="plain">
+          {tasks.map((t) => (
+            <li key={t.id}>
+              <Link to="/tasks/$taskId" params={{ taskId: t.id }}>
+                <strong>{t.id}</strong> {t.title}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+function EntityView({
+  id,
+  search,
+  entities,
+}: {
+  id: string;
+  search: ExploreSearch;
+  entities: ExploreEntity[];
+}) {
   const [state, setState] = useState<DetailState>({ kind: 'loading' });
   useEffect(() => {
     const abort = new AbortController();
@@ -276,6 +318,7 @@ function EntityView({ id, search }: { id: string; search: ExploreSearch }) {
           ))}
         </ul>
       )}
+      <TaskList entityId={detail.entity.id} entities={entities} />
       <h2>Uses ({uses})</h2>
       <EdgeList detail={detail} direction="out" />
       <h2>Used by ({usedBy})</h2>
@@ -324,5 +367,5 @@ export function ExplorePage() {
       </p>
     );
   }
-  return <EntityView id={id} search={search} />;
+  return <EntityView id={id} search={search} entities={state.index.entities} />;
 }

@@ -895,7 +895,7 @@ detail: full
   - accept: compound nodes collapse and expand by package or directory; edges filter by kind (static, dynamic, re-export, type-only, framework edges); the layout is deterministic across reloads; selecting a node responds within 100 ms on the Goldilocks snapshot collapsed by package, measured and written into ADR 0009
   - verify: cmd `pnpm --filter @gpm/web test`
   - docs: docs/adr/0009-explorer-graph-library.md
-- [ ] **M13.6** Link roadmap tasks to graph context where a task names an entity · P2 · S
+- [x] **M13.6** Link roadmap tasks to graph context where a task names an entity · P2 · S
   - depends: M13.1
   - accept: a task whose text or `verify: file` names a path or ID in the snapshot links to that entity page; the entity page lists the tasks that name it; unknown names stay plain text
   - verify: cmd `pnpm --filter @gpm/web test`

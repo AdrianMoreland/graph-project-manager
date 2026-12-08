@@ -1,9 +1,17 @@
-import type { CheckEvidence, RoadmapResponse, VerificationView, VerifySpec } from '@gpm/model';
+import type {
+  CheckEvidence,
+  ExploreEntity,
+  RoadmapResponse,
+  VerificationView,
+  VerifySpec,
+} from '@gpm/model';
 import { Link, useParams } from '@tanstack/react-router';
 import { DocPanel } from '../components/doc-panel.js';
 import { VerificationBadge } from '../components/verification-badge.js';
 import { indexRoadmap, type RoadmapIndex } from '../lib/index-roadmap.js';
+import { useExploreIndex } from '../explore-index.js';
 import { Inline } from '../lib/inline.js';
+import { LinkedInline } from '../lib/linked-inline.js';
 import { MILESTONE_STATUS_LABEL, taskStateLabel } from '../lib/labels.js';
 import { indexVerification } from '../lib/verification.js';
 import { useRoadmap } from '../roadmap-context.js';
@@ -51,7 +59,7 @@ function RefRow({ id, index }: { id: string; index: RoadmapIndex }) {
   );
 }
 
-function checkText(spec: VerifySpec) {
+function checkText(spec: VerifySpec, entities: readonly ExploreEntity[]) {
   switch (spec.kind) {
     case 'cmd':
       return (
@@ -62,7 +70,7 @@ function checkText(spec: VerifySpec) {
     case 'file':
       return (
         <>
-          file exists: <code>{spec.path}</code>
+          file exists: <LinkedInline text={`\`${spec.path}\``} entities={entities} />
         </>
       );
     case 'finding-absent':
@@ -132,6 +140,9 @@ function sourceNote(view: VerificationView) {
 export function TaskView({ data, taskId }: { data: RoadmapResponse; taskId: string }) {
   const index = indexRoadmap(data);
   const task = index.tasks.get(taskId);
+  const explore = useExploreIndex();
+  const entities: readonly ExploreEntity[] =
+    explore.kind === 'ready' && explore.index.state === 'ready' ? explore.index.entities : [];
 
   if (!task) {
     return (
@@ -160,7 +171,7 @@ export function TaskView({ data, taskId }: { data: RoadmapResponse; taskId: stri
         <Link to="/">← Roadmap</Link>
       </p>
       <h1>
-        {task.id} <Inline text={task.title} />
+        {task.id} <LinkedInline text={task.title} entities={entities} />
       </h1>
       <p>
         <span className="tag">{taskStateLabel(task)}</span>
@@ -190,7 +201,9 @@ export function TaskView({ data, taskId }: { data: RoadmapResponse; taskId: stri
 
       <section aria-labelledby="accept">
         <h2 id="accept">Acceptance criteria</h2>
-        <p>{task.accept ? <Inline text={task.accept} /> : 'None written.'}</p>
+        <p>
+          {task.accept ? <LinkedInline text={task.accept} entities={entities} /> : 'None written.'}
+        </p>
       </section>
 
       <section aria-labelledby="checks">
@@ -205,7 +218,7 @@ export function TaskView({ data, taskId }: { data: RoadmapResponse; taskId: stri
                 const evidence = verification?.checks[i];
                 return (
                   <li key={i}>
-                    {checkText(spec)}
+                    {checkText(spec, entities)}
                     {evidence?.result ? (
                       <span className="tag">{evidence.result.status}</span>
                     ) : null}
