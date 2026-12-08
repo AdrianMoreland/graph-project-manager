@@ -201,6 +201,34 @@ describe('EgoPanel', () => {
     );
   });
 
+  it('keeps the boxes around expanded groups out of the list and its count', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const ego = fixtureEgo({ depth: 1 });
+        const box = {
+          id: 'open:dir:apps',
+          type: 'group',
+          label: 'apps',
+          layer: 0,
+          x: 0,
+          y: 0,
+          members: 2,
+          group: 'dir:apps',
+        };
+        return Response.json({ ...ego, nodes: [...ego.nodes, box] });
+      }),
+    );
+    renderPanel();
+    await screen.findByText(/3 entities/);
+    const list = screen.getByText(/The graph as a list/).closest('details');
+    if (!list) throw new Error('list missing');
+    expect(within(list).queryByText('apps')).toBeNull();
+    expect(
+      screen.getByText(`The graph as a list (${fixtureEgo({ depth: 1 }).nodes.length})`),
+    ).toBeTruthy();
+  });
+
   it('highlights the neighbourhood of a tapped node before it moves on', async () => {
     const router = renderPanel();
     await screen.findByText(/3 entities/);

@@ -90,10 +90,10 @@ export function EgoPanel({
   }, [id, depth, direction, search.collapse, openKey, skipKey]);
 
   const blast = state.kind === 'ready' ? state.ego.blast : null;
-  const layers =
-    state.kind === 'ready'
-      ? [...new Set(state.ego.nodes.map((n) => n.layer))].sort((a, b) => a - b)
-      : [];
+  // The `open:` boxes drawn around an expanded group are scaffolding, not entities: keep them out of the list.
+  const listed =
+    state.kind === 'ready' ? state.ego.nodes.filter((n) => !n.id.startsWith('open:')) : [];
+  const layers = [...new Set(listed.map((n) => n.layer))].sort((a, b) => a - b);
 
   return (
     <section aria-labelledby="ego">
@@ -188,12 +188,12 @@ export function EgoPanel({
             onToggleGroup={(group) => setControls({ toggleOpen: group })}
           />
           <details>
-            <summary>The graph as a list ({state.ego.nodes.length})</summary>
+            <summary>The graph as a list ({listed.length})</summary>
             {layers.map((layer) => (
               <div key={layer}>
                 <h3>{sideOf(layer)}</h3>
                 <ul className="plain">
-                  {state.ego.nodes
+                  {listed
                     .filter((n) => n.layer === layer)
                     .map((n) => (
                       <li key={n.id}>
