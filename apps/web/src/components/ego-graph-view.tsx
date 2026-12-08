@@ -18,10 +18,13 @@ export function shortLabel(type: string, label: string): string {
 export function EgoGraphView({
   ego,
   showBlast,
+  marked,
   onSelect,
 }: {
   ego: ExploreEgo;
   showBlast: boolean;
+  /** Entities a finding names: they and the edges between them are drawn heavier, in the accent. */
+  marked?: ReadonlySet<string>;
   onSelect: (id: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -44,6 +47,7 @@ export function EgoGraphView({
             type: n.type,
             focus: n.id === ego.focus ? 'yes' : 'no',
             blast: blast.has(n.id) ? 'yes' : 'no',
+            marked: marked?.has(n.id) ? 'yes' : 'no',
           },
           position: { x: n.x, y: n.y },
         })),
@@ -53,6 +57,7 @@ export function EgoGraphView({
             source: e.from,
             target: e.to,
             typeOnly: e.typeOnly ? 'yes' : 'no',
+            marked: marked?.has(e.from) && marked.has(e.to) ? 'yes' : 'no',
             weight: Math.min(6, 1 + Math.log2(e.count)),
           },
         })),
@@ -81,6 +86,10 @@ export function EgoGraphView({
           style: { 'border-color': accent, 'border-style': 'double', 'border-width': 4 },
         },
         {
+          selector: 'node[marked = "yes"]',
+          style: { 'border-color': accent, 'border-width': 3 },
+        },
+        {
           selector: 'node[focus = "yes"]',
           style: { 'border-color': accent, 'border-width': 3, 'font-weight': 'bold' },
         },
@@ -98,6 +107,10 @@ export function EgoGraphView({
           },
         },
         { selector: 'edge[typeOnly = "yes"]', style: { 'line-style': 'dashed' } },
+        {
+          selector: 'edge[marked = "yes"]',
+          style: { 'line-color': accent, 'target-arrow-color': accent, width: 4 },
+        },
       ],
       layout: { name: 'preset', fit: true, padding: 16 },
       minZoom: 0.1,
@@ -108,7 +121,7 @@ export function EgoGraphView({
       if (!id.startsWith('group:') && id !== ego.focus) select.current(id);
     });
     return () => cy.destroy();
-  }, [ego, showBlast]);
+  }, [ego, showBlast, marked]);
 
   return (
     <div
