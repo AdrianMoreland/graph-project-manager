@@ -48,6 +48,8 @@ export const exploreEgo = z.object({
   depth: z.number().int().min(1).max(3),
   direction: z.enum(['out', 'in', 'both']),
   collapsed: z.boolean(),
+  /** How the graph was folded: by package, by directory, or not at all. */
+  groupBy: z.enum(['package', 'directory', 'none']),
   /** Entities and relationships before collapsing. */
   entities: z.number().int().min(0),
   relationships: z.number().int().min(0),
@@ -61,6 +63,10 @@ export const exploreEgo = z.object({
       x: z.number(),
       y: z.number(),
       members: z.number().int().min(1),
+      /** A collapsed group: the key to pass back in `open` to expand it. */
+      group: z.string().optional(),
+      /** A member of an expanded group: the key of the compound node around it. */
+      parent: z.string().optional(),
     }),
   ),
   edges: z.array(

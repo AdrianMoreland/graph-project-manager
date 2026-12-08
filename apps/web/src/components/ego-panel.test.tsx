@@ -14,7 +14,12 @@ import { EgoPanel } from './ego-panel.js';
 import { shortLabel } from './ego-graph-view.js';
 
 type Element = { data: Record<string, unknown>; position?: { x: number; y: number } };
-type TapHandler = (event: { target: { id(): string } }) => void;
+type Tapped = {
+  id(): string;
+  data(key: string): unknown;
+  closedNeighborhood(): { addClass(name: string): void };
+};
+type TapHandler = (event: { target: Tapped }) => void;
 const created = vi.hoisted(() => ({
   options: [] as { elements: Element[]; layout: { name: string } }[],
   tap: undefined as TapHandler | undefined,
@@ -28,6 +33,8 @@ vi.mock('cytoscape', () => ({
       on: (_type: string, _selector: string, handler: TapHandler) => {
         created.tap = handler;
       },
+      batch: (run: () => void) => run(),
+      elements: () => ({ removeClass: () => undefined }),
       destroy: () => undefined,
     };
   },
@@ -69,6 +76,15 @@ function renderPanel(url = `/explore?id=${encodeURIComponent(FOCUS)}`) {
   });
   render(<RouterProvider router={router} />);
   return router;
+}
+
+/** A tapped node as Cytoscape hands it over; `near` collects the classes the highlight adds. */
+function node(id: string, data: Record<string, unknown> = {}, near: string[] = []): Tapped {
+  return {
+    id: () => id,
+    data: (key) => data[key],
+    closedNeighborhood: () => ({ addClass: (name) => void near.push(name) }),
+  };
 }
 
 const last = () => created.options[created.options.length - 1];
@@ -176,13 +192,83 @@ describe('EgoPanel', () => {
     if (!list) throw new Error('list missing');
     expect(within(list).getByRole('heading', { name: 'Uses it, 1 hop' })).toBeTruthy();
     expect(within(list).getByRole('link', { name: 'apps/api/src/pricing.ts' })).toBeTruthy();
-    created.tap?.({ target: { id: () => 'file:apps/api/src/pricing.ts' } });
+    created.tap?.({ target: node('file:apps/api/src/pricing.ts') });
     await vi.waitFor(() =>
       expect(router.state.location.search).toEqual({
         id: 'file:apps/api/src/pricing.ts',
         trail: [FOCUS],
       }),
     );
+  });
+
+  it('keeps the boxes around expanded groups out of the list and its count', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const ego = fixtureEgo({ depth: 1 });
+        const box = {
+          id: 'open:dir:apps',
+          type: 'group',
+          label: 'apps',
+          layer: 0,
+          x: 0,
+          y: 0,
+          members: 2,
+          group: 'dir:apps',
+        };
+        return Response.json({ ...ego, nodes: [...ego.nodes, box] });
+      }),
+    );
+    renderPanel();
+    await screen.findByText(/3 entities/);
+    const list = screen.getByText(/The graph as a list/).closest('details');
+    if (!list) throw new Error('list missing');
+    expect(within(list).queryByText('apps')).toBeNull();
+    expect(
+      screen.getByText(`The graph as a list (${fixtureEgo({ depth: 1 }).nodes.length})`),
+    ).toBeTruthy();
+  });
+
+  it('highlights the neighbourhood of a tapped node before it moves on', async () => {
+    const router = renderPanel();
+    await screen.findByText(/3 entities/);
+    const near: string[] = [];
+    created.tap?.({ target: node('file:apps/api/src/pricing.ts', {}, near) });
+    expect(near).toEqual(['near']);
+    await vi.waitFor(() =>
+      expect(router.state.location.search.id).toBe('file:apps/api/src/pricing.ts'),
+    );
+  });
+
+  it('holds grouping, expanded groups and hidden edge kinds in the URL, and asks the server for them', async () => {
+    const router = renderPanel();
+    await screen.findByText(/3 entities/);
+    fireEvent.change(screen.getByLabelText('Group'), { target: { value: 'directory' } });
+    await vi.waitFor(() => expect(router.state.location.search.collapse).toBe('directory'));
+    fireEvent.click(screen.getByLabelText('type-only'));
+    await vi.waitFor(() => expect(router.state.location.search.skip).toEqual(['type-only']));
+    await vi.waitFor(() => {
+      expect(calls.at(-1)).toContain('group=directory');
+      expect(calls.at(-1)).toContain('hide=type-only');
+    });
+    created.tap?.({ target: node('group:dir:apps@1', { group: 'dir:apps' }) });
+    await vi.waitFor(() => expect(router.state.location.search.open).toEqual(['dir:apps']));
+    expect(router.state.location.search.id).toBe(FOCUS);
+    await vi.waitFor(() => expect(calls.at(-1)).toContain('open=dir%3Aapps'));
+    // Tapping the same group again folds it.
+    created.tap?.({ target: node('open:dir:apps', { group: 'dir:apps' }) });
+    await vi.waitFor(() => expect(router.state.location.search.open).toBeUndefined());
+  });
+
+  it('starts from grouping and edge filters in the URL', async () => {
+    renderPanel(
+      `/explore?id=${encodeURIComponent(FOCUS)}&collapse=package&skip=dynamic&skip=framework`,
+    );
+    await screen.findByText(/3 entities/);
+    expect((screen.getByLabelText('Group') as HTMLSelectElement).value).toBe('package');
+    expect((screen.getByLabelText('dynamic') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText('static') as HTMLInputElement).checked).toBe(true);
+    expect(calls.at(-1)).toContain('hide=dynamic%2Cframework');
   });
 
   it('shows the file name on the canvas and the full path elsewhere', () => {

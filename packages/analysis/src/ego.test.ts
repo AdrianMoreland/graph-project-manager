@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EGO_COLUMN, EGO_MAX_ROWS, EGO_ROW, egoGraph, rankedLayout } from './ego.js';
+import { EGO_COLUMN, EGO_MAX_ROWS, EGO_ROW, edgeKindOf, egoGraph, rankedLayout } from './ego.js';
 import { snap } from './testing.js';
 
 // a -> b -> c, d -> c; app holds a and d, lib holds b and c; app depends on lib.
@@ -65,6 +65,82 @@ describe('egoGraph', () => {
     });
     expect(g.entities).toBe(4);
     expect(g.relationships).toBe(3);
+  });
+
+  it('folds by package or directory on request, and never when told not to', () => {
+    const small = { depth: 2, direction: 'in' as const };
+    expect(egoGraph(graph, C, small).collapsed).toBe(false);
+    expect(egoGraph(graph, C, small).groupBy).toBe('none');
+    const byPackage = egoGraph(graph, C, { ...small, groupBy: 'package' });
+    expect(byPackage.groupBy).toBe('package');
+    expect(byPackage.nodes.map((n) => n.group).filter(Boolean)).toContain('pkg:app');
+    const byDir = egoGraph(graph, C, { ...small, groupBy: 'directory' });
+    expect(byDir.groupBy).toBe('directory');
+    expect(byDir.nodes.map((n) => n.group).filter(Boolean)).toEqual([
+      'dir:packages/app/src',
+      'dir:packages/app/src',
+      'dir:packages/lib/src',
+    ]);
+    const large = egoGraph(graph, C, { ...small, collapseAbove: 2, groupBy: 'none' });
+    expect(large.collapsed).toBe(false);
+  });
+
+  it('shows an expanded group as its members, each pointing at the group', () => {
+    const g = egoGraph(graph, C, {
+      depth: 2,
+      direction: 'in',
+      groupBy: 'package',
+      open: ['pkg:lib'],
+    });
+    const members = g.nodes.filter((n) => n.parent === 'pkg:lib');
+    expect(members.map((n) => n.id)).toEqual([B]);
+    expect(g.nodes.some((n) => n.id === 'group:pkg:lib@-1')).toBe(false);
+    expect(g.nodes.some((n) => n.id === 'group:pkg:app@-1')).toBe(true);
+    // Opening a group changes what is drawn, not what is counted.
+    expect(g.entities).toBe(4);
+    expect(g.relationships).toBe(3);
+  });
+
+  it('leaves out hidden edge kinds before walking the graph', () => {
+    const all = egoGraph(graph, C, { depth: 2, direction: 'in' });
+    expect(Object.keys(layers(all)).sort()).toEqual([A, B, C, D].sort());
+    const noTypeOnly = egoGraph(graph, C, { depth: 2, direction: 'in', hide: ['type-only'] });
+    expect(Object.keys(layers(noTypeOnly)).sort()).toEqual([C, D].sort());
+    expect(noTypeOnly.relationships).toBe(1);
+    const none = egoGraph(graph, C, { depth: 2, direction: 'in', hide: ['static', 'type-only'] });
+    expect(none.nodes.map((n) => n.id)).toEqual([C]);
+  });
+
+  it('classifies edges for the filter', () => {
+    const kinds = snap({
+      files: [
+        ['a.ts', 'p'],
+        ['b.ts', 'p'],
+      ],
+      imports: [
+        ['a.ts', 'b.ts', { kind: 'dynamic' }],
+        ['b.ts', 'a.ts', { kind: 'reexport' }],
+        ['a.ts', 'b.ts', { typeOnly: true }],
+        ['a.ts', 'b.ts', { kind: 'require' }],
+      ],
+    });
+    expect(kinds.edges.map(edgeKindOf)).toEqual(
+      expect.arrayContaining(['dynamic', 'reexport', 'type-only', 'static']),
+    );
+    expect(edgeKindOf({ ...kinds.edges[0]!, type: 'imports_module' })).toBe('framework');
+  });
+
+  it('gives the same picture for the same view, whatever the order of the open groups', () => {
+    const view = { depth: 2, direction: 'in' as const, groupBy: 'directory' as const };
+    const one = egoGraph(graph, C, {
+      ...view,
+      open: ['dir:packages/lib/src', 'dir:packages/app/src'],
+    });
+    const two = egoGraph(graph, C, {
+      ...view,
+      open: ['dir:packages/app/src', 'dir:packages/lib/src'],
+    });
+    expect(two).toEqual(one);
   });
 
   it('gives the same positions for the same input', () => {

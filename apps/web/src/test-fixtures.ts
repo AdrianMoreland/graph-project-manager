@@ -212,6 +212,7 @@ export function fixtureEgo(overrides: Partial<ExploreEgo> = {}): ExploreEgo {
     depth: 1,
     direction: 'both',
     collapsed: false,
+    groupBy: 'none',
     entities: 3,
     relationships: 2,
     nodes: [

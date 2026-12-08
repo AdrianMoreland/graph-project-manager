@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { exploreDetail, exploreEgo, exploreIndex } from '@gpm/model';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { layeredPair, sandbox, type Sandbox } from '../diff-scenario.js';
+import { egoView } from './explore.js';
 import { startServer, type ServerHandle } from './server.js';
 
 let box: Sandbox;
@@ -118,5 +119,44 @@ describe('explorer API', () => {
       expect(e.blast).toBeNull();
     }
     expect((await get('/api/explore/ego?id=file:nope.ts')).status).toBe(404);
+  });
+
+  it('folds, expands and filters the ego graph on request', async () => {
+    await box.run(['scan']);
+    const q = async (extra: string) =>
+      exploreEgo.parse(
+        (await get(`/api/explore/ego?id=${encodeURIComponent('pkg:@ly/util')}&depth=2${extra}`))
+          .body,
+      );
+    const plain = await q('');
+    expect(plain.groupBy).toBe('none');
+    const byPackage = await q('&group=package');
+    expect(byPackage).toMatchObject({ groupBy: 'package', collapsed: true });
+    const groups = byPackage.nodes.filter((n) => n.group !== undefined);
+    expect(groups.length).toBeGreaterThan(0);
+    expect(groups.every((n) => n.type === 'group' && n.label.includes('('))).toBe(true);
+    const key = groups[0]!.group!;
+    const opened = await q(`&group=package&open=${encodeURIComponent(key)}`);
+    const box_ = opened.nodes.find((n) => n.id === `open:${key}`);
+    expect(box_).toMatchObject({ type: 'group', group: key });
+    expect(opened.nodes.filter((n) => n.parent === `open:${key}`).length).toBe(box_?.members);
+    expect(opened.entities).toBe(byPackage.entities);
+    const byDirectory = await q('&group=directory');
+    expect(byDirectory.groupBy).toBe('directory');
+    // Hiding every kind leaves the focus alone; the blast radius ignores the filter.
+    const bare = await q('&hide=static,dynamic,reexport,type-only,framework');
+    expect(bare.nodes.map((n) => n.id)).toEqual(['pkg:@ly/util']);
+    expect(bare.blast?.files.length).toBe(plain.blast?.files.length);
+    // Same request, same picture.
+    expect((await q('&group=directory')).nodes).toEqual(byDirectory.nodes);
+  });
+
+  it('reads the view from query parameters and ignores what it does not know', () => {
+    expect(egoView('directory', 'dir:a,,dir:b', 'type-only,bogus,framework')).toEqual({
+      groupBy: 'directory',
+      open: ['dir:a', 'dir:b'],
+      hide: ['type-only', 'framework'],
+    });
+    expect(egoView('folder', undefined, 'bogus')).toEqual({});
   });
 });
