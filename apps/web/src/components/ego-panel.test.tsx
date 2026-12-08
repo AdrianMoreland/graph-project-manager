@@ -45,6 +45,7 @@ let calls: string[] = [];
 
 beforeEach(() => {
   created.options.length = 0;
+  created.tap = undefined;
   calls = [];
   vi.stubGlobal(
     'fetch',
@@ -76,6 +77,12 @@ function renderPanel(url = `/explore?id=${encodeURIComponent(FOCUS)}`) {
   });
   render(<RouterProvider router={router} />);
   return router;
+}
+
+/** Taps a node once this render's graph has registered its handler, never a previous test's. */
+async function tap(target: Tapped) {
+  await vi.waitFor(() => expect(created.tap).toBeDefined());
+  created.tap?.({ target });
 }
 
 /** A tapped node as Cytoscape hands it over; `near` collects the classes the highlight adds. */
@@ -192,7 +199,7 @@ describe('EgoPanel', () => {
     if (!list) throw new Error('list missing');
     expect(within(list).getByRole('heading', { name: 'Uses it, 1 hop' })).toBeTruthy();
     expect(within(list).getByRole('link', { name: 'apps/api/src/pricing.ts' })).toBeTruthy();
-    created.tap?.({ target: node('file:apps/api/src/pricing.ts') });
+    await tap(node('file:apps/api/src/pricing.ts'));
     await vi.waitFor(() =>
       expect(router.state.location.search).toEqual({
         id: 'file:apps/api/src/pricing.ts',
@@ -233,7 +240,7 @@ describe('EgoPanel', () => {
     const router = renderPanel();
     await screen.findByText(/3 entities/);
     const near: string[] = [];
-    created.tap?.({ target: node('file:apps/api/src/pricing.ts', {}, near) });
+    await tap(node('file:apps/api/src/pricing.ts', {}, near));
     expect(near).toEqual(['near']);
     await vi.waitFor(() =>
       expect(router.state.location.search.id).toBe('file:apps/api/src/pricing.ts'),
@@ -251,12 +258,12 @@ describe('EgoPanel', () => {
       expect(calls.at(-1)).toContain('group=directory');
       expect(calls.at(-1)).toContain('hide=type-only');
     });
-    created.tap?.({ target: node('group:dir:apps@1', { group: 'dir:apps' }) });
+    await tap(node('group:dir:apps@1', { group: 'dir:apps' }));
     await vi.waitFor(() => expect(router.state.location.search.open).toEqual(['dir:apps']));
     expect(router.state.location.search.id).toBe(FOCUS);
     await vi.waitFor(() => expect(calls.at(-1)).toContain('open=dir%3Aapps'));
     // Tapping the same group again folds it.
-    created.tap?.({ target: node('open:dir:apps', { group: 'dir:apps' }) });
+    await tap(node('open:dir:apps', { group: 'dir:apps' }));
     await vi.waitFor(() => expect(router.state.location.search.open).toBeUndefined());
   });
 

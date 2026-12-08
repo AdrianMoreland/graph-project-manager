@@ -13,7 +13,7 @@
 // painted. The tap is a Cytoscape `tap` event on a node, as a click or touch produces.
 /* global document, performance, requestAnimationFrame, setTimeout */
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -128,8 +128,18 @@ async function main() {
     const index = await (await fetch(`${base}/api/explore/entities`)).json();
     console.log(`entities in the snapshot: ${index.entities.length}`);
     if (!hubPath) {
-      // The most imported file: ask for its neighbours until one has the largest "used by".
-      hubPath = index.entities.find((e) => e.type === 'file')?.label;
+      // The most imported file, counted from the scanned snapshot (the same rule as the generated one).
+      const snapshot = JSON.parse(
+        readFileSync(join(repo, '.gpm', 'snapshots', 'latest.json'), 'utf8'),
+      );
+      const used = new Map();
+      for (const e of snapshot.edges) {
+        if (e.type === 'imports' && e.to.startsWith('file:'))
+          used.set(e.to, (used.get(e.to) ?? 0) + 1);
+      }
+      const top = [...used].sort((a, b) => b[1] - a[1])[0];
+      hubPath = top?.[0].slice('file:'.length);
+      console.log(`most imported file: ${hubPath} (${top?.[1]} importers)`);
     }
     const id = `file:${hubPath}`;
     const rows = [];

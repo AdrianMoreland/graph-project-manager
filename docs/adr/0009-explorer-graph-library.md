@@ -41,15 +41,17 @@ Grouping, expanding and filtering are done by gpm, so the browser still runs no 
 - **Deterministic layout.** Positions are a pure function of the snapshot and the view (grouping, expanded groups, hidden kinds, depth, direction). Tests check that the same view gives the same nodes whatever the order of the expanded groups, and the e2e suite checks that a reload draws the same positions.
 - **Selection.** Tapping a node highlights it and its neighbourhood in one Cytoscape batch before the page moves on.
 
-Measurement, `node e2e/measure-selection.mjs` (headless Chromium, software rendering, 1200 x 760 canvas, depth 2 around the most imported file, taps on the most connected nodes). The Goldilocks snapshot is not in this repository and the run was not allowed to touch Goldilocks, so the script generates a repository of the same order from a fixed seed: 1,152 files in 12 packages, 5,760 resolved imports, one file imported by about 170 others (Goldilocks: 1,116 files, 2,024 entities, 5,879 edges). Two runs agreed to within 15 ms on the medians:
+Measurement, `node e2e/measure-selection.mjs` (headless Chromium, software rendering, 1200 x 760 canvas, depth 2 around the most imported file, taps on the most connected nodes). It was run on the **Goldilocks snapshot** (`gpm scan` of the Goldilocks `main` checkout at 9ee2ea3: 1,116 files in 7 packages, 2,024 entities, 5,879 edges; most imported file `apps/web/src/components/ui/button.tsx`, 171 importers). Two runs, figures given as the range of the two:
 
 | Grouping      | Nodes drawn | Edges drawn | Highlight applied, median | Highlight applied, slowest | Frame painted, median | Frame painted, slowest |
 | ------------- | ----------- | ----------- | ------------------------- | -------------------------- | --------------------- | ---------------------- |
-| by package    | 5           | 14          | 0 ms                      | 1 ms                       | 33 ms                 | 34 ms                  |
-| by directory  | 154         | 1,554       | 1 ms                      | 2 to 10 ms                 | 80 to 82 ms           | 118 to 154 ms          |
-| not collapsed | 716         | 2,428       | 1 ms                      | 2 to 3 ms                  | 76 to 78 ms           | 194 to 227 ms          |
+| by package    | 5           | 7           | 0 ms                      | 1 ms                       | 33 ms                 | 34 ms                  |
+| by directory  | 122         | 337         | 0 ms                      | 1 to 2 ms                  | 34 to 37 ms           | 60 to 83 ms            |
+| not collapsed | 252         | 768         | 0 ms                      | 2 to 3 ms                  | 35 to 42 ms           | 92 to 122 ms           |
 
 "Highlight applied" is the time until the handler returns; "frame painted" adds the next two animation frames, which is the floor in software rendering (about 33 ms).
 
-- Collapsed by package, selection is within 100 ms with a wide margin (34 ms slowest), but the generated repository has only 12 packages, so that view is small; the Goldilocks package graph is larger. The target is therefore **met on a stand-in, not yet confirmed on the Goldilocks snapshot**: run `node e2e/measure-selection.mjs --repo <scanned Goldilocks checkout>` and replace the table before ticking M13.5.
-- By directory the slowest tap misses 100 ms (118 to 154 ms) and so does the uncollapsed graph (194 to 227 ms) in software rendering; the medians are within the target. Grouping by package stays the default for large graphs.
+An earlier run on a generated stand-in of the same order (1,152 files in 12 packages, 5,760 imports, one file imported by about 170 others, from a fixed seed; the script's default with no `--repo`) was slower, because its graph was denser around the hub: by package 34 ms slowest, by directory 118 to 154 ms, not collapsed 194 to 227 ms.
+
+- Collapsed by package on Goldilocks, selection is within 100 ms with a wide margin (34 ms slowest, highlight applied in 1 ms). The target in M13.5 is **met on the Goldilocks snapshot**.
+- By directory the slowest tap stays under 100 ms on Goldilocks (60 to 83 ms; 118 to 154 ms on the denser stand-in). The uncollapsed graph is within it on the medians (35 to 42 ms) but its slowest tap reached 122 ms in one run, in software rendering. Grouping by package stays the default for large graphs.
