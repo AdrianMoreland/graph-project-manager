@@ -1,10 +1,16 @@
 import type { ExploreEgo } from '@gpm/model';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import {
+  openEntity,
+  withControls,
+  type EgoDirection,
+  type ExploreSearch,
+} from '../lib/explore-search.js';
 import { fetchExploreEgo } from '../api.js';
 import { EgoGraphView } from './ego-graph-view.js';
 
-type Direction = 'both' | 'in' | 'out';
+type Direction = EgoDirection;
 type State =
   { kind: 'loading' } | { kind: 'ready'; ego: ExploreEgo } | { kind: 'error'; message: string };
 
@@ -21,11 +27,27 @@ function sideOf(layer: number): string {
 }
 
 /** Ego graph with depth, direction and blast-radius controls; the same nodes as a list for keyboards and screen readers. */
-export function EgoPanel({ id }: { id: string }) {
+export function EgoPanel({
+  id,
+  search,
+  marked,
+}: {
+  id: string;
+  /** The page's URL state: depth, direction and blast radius live there, so reload and back restore them. */
+  search: ExploreSearch;
+  /** Entities a finding names; their edges are marked on the graph and in the list. */
+  marked?: ReadonlySet<string>;
+}) {
   const navigate = useNavigate();
-  const [depth, setDepth] = useState(1);
-  const [direction, setDirection] = useState<Direction>('both');
-  const [showBlast, setShowBlast] = useState(false);
+  const depth = search.depth ?? 1;
+  const direction: Direction = search.dir ?? 'both';
+  const showBlast = search.blast === true;
+  const setControls = (change: Parameters<typeof withControls>[1]) =>
+    void navigate({
+      to: '/explore',
+      search: (prev: ExploreSearch) => withControls(prev, change),
+    });
+  const linkTo = (next: string) => openEntity(search, next);
   const [state, setState] = useState<State>({ kind: 'loading' });
 
   useEffect(() => {
@@ -55,7 +77,7 @@ export function EgoPanel({ id }: { id: string }) {
       <p className="filters">
         <label>
           Depth{' '}
-          <select value={depth} onChange={(e) => setDepth(Number(e.target.value))}>
+          <select value={depth} onChange={(e) => setControls({ depth: Number(e.target.value) })}>
             {[1, 2, 3].map((d) => (
               <option key={d} value={d}>
                 {d}
@@ -65,7 +87,10 @@ export function EgoPanel({ id }: { id: string }) {
         </label>{' '}
         <label>
           Show{' '}
-          <select value={direction} onChange={(e) => setDirection(e.target.value as Direction)}>
+          <select
+            value={direction}
+            onChange={(e) => setControls({ direction: e.target.value as Direction })}
+          >
             {(Object.keys(DIRECTION_LABEL) as Direction[]).map((d) => (
               <option key={d} value={d}>
                 {DIRECTION_LABEL[d]}
@@ -78,7 +103,7 @@ export function EgoPanel({ id }: { id: string }) {
             <input
               type="checkbox"
               checked={showBlast}
-              onChange={(e) => setShowBlast(e.target.checked)}
+              onChange={(e) => setControls({ blast: e.target.checked })}
             />{' '}
             Blast radius
           </label>
@@ -100,11 +125,13 @@ export function EgoPanel({ id }: { id: string }) {
               ? ' Over 300 entities: collapsed by package (dashed boxes, count in brackets).'
               : ''}
             {showBlast ? ' Double borders mark files in the blast radius.' : ''}
+            {marked ? ' Heavy accent lines mark the imports the finding names.' : ''}
           </p>
           <EgoGraphView
             ego={state.ego}
             showBlast={showBlast}
-            onSelect={(next) => void navigate({ to: '/explore', search: { id: next } })}
+            {...(marked ? { marked } : {})}
+            onSelect={(next) => void navigate({ to: '/explore', search: linkTo(next) })}
           />
           <details>
             <summary>The graph as a list ({state.ego.nodes.length})</summary>
@@ -119,11 +146,12 @@ export function EgoPanel({ id }: { id: string }) {
                         {n.type === 'group' || n.id === state.ego.focus ? (
                           <code>{n.label}</code>
                         ) : (
-                          <Link to="/explore" search={{ id: n.id }}>
+                          <Link to="/explore" search={linkTo(n.id)}>
                             <code>{n.label}</code>
                           </Link>
                         )}{' '}
                         <span className="tag">{n.type}</span>
+                        {marked?.has(n.id) ? <span className="tag">in this finding</span> : null}
                       </li>
                     ))}
                 </ul>
@@ -142,7 +170,7 @@ export function EgoPanel({ id }: { id: string }) {
               <ul className="plain">
                 {blast.files.map((f) => (
                   <li key={f.path}>
-                    <Link to="/explore" search={{ id: `file:${f.path}` }}>
+                    <Link to="/explore" search={linkTo(`file:${f.path}`)}>
                       <code>{f.path}</code>
                     </Link>{' '}
                     <span className="muted">

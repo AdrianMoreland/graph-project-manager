@@ -110,10 +110,43 @@ describe('explore page', () => {
     expect(await screen.findByRole('heading', { name: 'apps/api/src/orders.ts' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Uses (1)' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Used by (1)' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'apps/api/src/pricing.ts' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'apps/api/src/pricing.ts' }).length).toBeGreaterThan(
+      0,
+    );
     expect(screen.getByText('line 3')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Findings (1)' })).toBeTruthy();
     expect(await screen.findByText(/3 entities, 2 relationships/)).toBeTruthy();
+  });
+
+  it('draws the graph on a finding and lists its evidence as file and lines', async () => {
+    const fetchMock = serve(fixtureIndex());
+    open('/explore?id=find:cycle:orders');
+    await screen.findByRole('heading', { name: /Import cycle/ });
+    expect(await screen.findByText(/3 entities, 2 relationships/)).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining(`/api/explore/ego?id=${encodeURIComponent(FILE)}`),
+      expect.anything(),
+    );
+    expect(screen.getByText(/Heavy accent lines mark the imports the finding names/)).toBeTruthy();
+  });
+
+  it('shows the path taken as breadcrumbs and extends it with each step', async () => {
+    serve(fixtureIndex());
+    const router = open(
+      `/explore?id=${encodeURIComponent(FILE)}&trail=${encodeURIComponent(JSON.stringify(['pkg:api']))}`,
+    );
+    const crumbs = await screen.findByRole('navigation', { name: 'Breadcrumb' });
+    expect(within(crumbs).getByRole('link', { name: 'Explore' })).toBeTruthy();
+    expect(within(crumbs).getByRole('link', { name: 'api' })).toBeTruthy();
+    expect(within(crumbs).getByText('apps/api/src/orders.ts').getAttribute('aria-current')).toBe(
+      'page',
+    );
+    fireEvent.click(await screen.findByRole('link', { name: /Import cycle/ }));
+    await screen.findByRole('heading', { name: /Import cycle/ });
+    expect(router.state.location.search).toMatchObject({
+      id: 'find:cycle:orders',
+      trail: ['pkg:api', FILE],
+    });
   });
 
   it('says so when an entity is not in the scan', async () => {

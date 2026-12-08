@@ -79,3 +79,46 @@ test('the API refuses documents the roadmap does not link', async ({ request }) 
   const other = await request.get('/api/doc?path=../package.json');
   expect(other.status()).toBe(404);
 });
+
+test('search to entity to finding and back, with the view held in the URL', async ({ page }) => {
+  await page.goto('/explore');
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', { name: 'Search' });
+  await dialog.getByRole('combobox').fill('orders');
+  await dialog.getByRole('option').first().click();
+
+  // The entity page: search params hold the selection.
+  await expect(page).toHaveURL(/id=file%3Asrc%2Forders\.ts/);
+  await expect(page.getByRole('heading', { level: 1, name: 'src/orders.ts' })).toBeVisible();
+  await page.getByLabel('Depth').selectOption('2');
+  await page.getByLabel('Blast radius').check();
+  await expect(page).toHaveURL(/depth=2/);
+  await expect(page).toHaveURL(/blast=true/);
+
+  // To the finding: the breadcrumbs show where we came from and the graph marks the cycle.
+  await page.getByRole('link', { name: /cycle/i }).first().click();
+  await expect(page).toHaveURL(/id=find%3A/);
+  const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(crumbs).toContainText('src/orders.ts');
+  await expect(page.locator('.graph canvas').first()).toBeVisible();
+  await expect(
+    page.getByText('Heavy accent lines mark the imports the finding names'),
+  ).toBeVisible();
+  // The graph controls carried over from the entity page.
+  await expect(page.getByLabel('Depth')).toHaveValue('2');
+
+  // From the evidence to the file: file and lines.
+  await page.getByRole('link', { name: /^src\/pricing\.ts:1$/ }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'src/pricing.ts' })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toContainText('src/orders.ts');
+
+  // Back restores each view; reload restores the one we are on.
+  await page.goBack();
+  await expect(page).toHaveURL(/id=find%3A/);
+  await expect(page.getByLabel('Depth')).toHaveValue('2');
+  await page.goBack();
+  await expect(page.getByRole('heading', { level: 1, name: 'src/orders.ts' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Depth')).toHaveValue('2');
+  await expect(page.getByLabel('Blast radius')).toBeChecked();
+});

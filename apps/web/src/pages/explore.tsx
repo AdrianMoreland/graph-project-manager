@@ -4,14 +4,53 @@ import { useEffect, useState } from 'react';
 import { fetchExploreDetail } from '../api.js';
 import { EgoPanel } from '../components/ego-panel.js';
 import { useExploreIndex } from '../explore-index.js';
+import { openEntity, type ExploreSearch } from '../lib/explore-search.js';
 
 const STATUS_ORDER = { new: 0, expired: 1, baselined: 2, suppressed: 3 } as const;
 
+/** A link to another entity or finding: it carries the graph controls and adds this page to the trail. */
 function EntityLink({ id, label }: { id: string; label?: string }) {
+  const search = useSearch({ from: '/explore' });
   return (
-    <Link to="/explore" search={{ id }}>
+    <Link to="/explore" search={openEntity(search, id)}>
       <code>{label ?? id}</code>
     </Link>
+  );
+}
+
+function plainName(id: string): string {
+  return id.replace(/^(file|pkg|find):/, '');
+}
+
+/** The path taken: Explore, the entities visited before this one, and this one. */
+function Breadcrumbs({ search, current }: { search: ExploreSearch; current: string }) {
+  const trail = search.trail ?? [];
+  if (trail.length === 0) return null;
+  return (
+    <nav aria-label="Breadcrumb" className="crumbs">
+      <ol className="plain">
+        <li>
+          <Link to="/explore" search={{}}>
+            Explore
+          </Link>
+        </li>
+        {trail.map((id, i) => {
+          const back: ExploreSearch = { id };
+          if (search.depth) back.depth = search.depth;
+          if (search.dir) back.dir = search.dir;
+          if (search.blast) back.blast = true;
+          if (i > 0) back.trail = trail.slice(0, i);
+          return (
+            <li key={`${i}:${id}`}>
+              <Link to="/explore" search={back}>
+                {plainName(id)}
+              </Link>
+            </li>
+          );
+        })}
+        <li aria-current="page">{plainName(current)}</li>
+      </ol>
+    </nav>
   );
 }
 
@@ -35,10 +74,11 @@ function SnapshotNote({ info }: { info: McpSnapshotInfo }) {
 }
 
 function FindingRow({ f }: { f: ExploreFinding }) {
+  const search = useSearch({ from: '/explore' });
   return (
     <li>
       <span className="tag">{f.status}</span> <span className="tag">{f.severity}</span>{' '}
-      <Link to="/explore" search={{ id: f.id }}>
+      <Link to="/explore" search={openEntity(search, f.id)}>
         {f.title}
       </Link>{' '}
       <span className="muted">{f.ruleId}</span>
@@ -52,7 +92,7 @@ function sortFindings(findings: readonly ExploreFinding[]): ExploreFinding[] {
   );
 }
 
-function Summary({ index }: { index: Extract<ExploreIndex, { state: 'ready' }> }) {
+function Summary({ index }: { index: ExploreIndexReady }) {
   const counts = new Map<string, number>();
   for (const e of index.entities) counts.set(e.type, (counts.get(e.type) ?? 0) + 1);
   const packages = index.entities.filter((e) => e.type === 'package');
@@ -89,9 +129,28 @@ function Summary({ index }: { index: Extract<ExploreIndex, { state: 'ready' }> }
   );
 }
 
-function FindingView({ f }: { f: ExploreFinding }) {
+function lines(e: { startLine: number; endLine: number }): string {
+  return e.endLine > e.startLine ? `${e.startLine}-${e.endLine}` : `${e.startLine}`;
+}
+
+/** A finding: its evidence as file and lines, and the graph around the first entity it names with its imports marked. */
+function FindingView({
+  f,
+  entities,
+  search,
+}: {
+  f: ExploreFinding;
+  entities: ExploreIndexReady['entities'];
+  search: ExploreSearch;
+}) {
+  const known = new Set(entities.map((e) => e.id));
+  const named = [...f.affected, ...f.evidence.map((e) => `file:${e.file}`)].filter((id) =>
+    known.has(id),
+  );
+  const focus = named[0];
   return (
     <>
+      <Breadcrumbs search={search} current={f.id} />
       <h1>{f.title}</h1>
       <p>
         <span className="tag">{f.status}</span> <span className="tag">{f.severity}</span>{' '}
@@ -115,11 +174,12 @@ function FindingView({ f }: { f: ExploreFinding }) {
           </li>
         ))}
       </ul>
+      {focus ? <EgoPanel id={focus} search={search} marked={new Set(named)} /> : null}
       <h2>Evidence</h2>
       <ul className="plain">
         {f.evidence.map((e, i) => (
           <li key={i}>
-            <EntityLink id={`file:${e.file}`} label={`${e.file}:${e.startLine}`} />
+            <EntityLink id={`file:${e.file}`} label={`${e.file}:${lines(e)}`} />
             {e.text ? (
               <>
                 {' '}
@@ -132,6 +192,8 @@ function FindingView({ f }: { f: ExploreFinding }) {
     </>
   );
 }
+
+type ExploreIndexReady = Extract<ExploreIndex, { state: 'ready' }>;
 
 type DetailState =
   | { kind: 'loading' }
@@ -162,7 +224,7 @@ function EdgeList({ detail, direction }: { detail: ExploreDetail; direction: 'ou
   );
 }
 
-function EntityView({ id }: { id: string }) {
+function EntityView({ id, search }: { id: string; search: ExploreSearch }) {
   const [state, setState] = useState<DetailState>({ kind: 'loading' });
   useEffect(() => {
     const abort = new AbortController();
@@ -191,6 +253,7 @@ function EntityView({ id }: { id: string }) {
   const usedBy = detail.edges.length - uses;
   return (
     <>
+      <Breadcrumbs search={search} current={id} />
       <h1>{detail.entity.label}</h1>
       <p>
         <span className="tag">{detail.entity.type}</span> <code>{detail.entity.id}</code>
@@ -202,7 +265,7 @@ function EntityView({ id }: { id: string }) {
         ) : null}
       </p>
       <SnapshotNote info={detail.snapshot} />
-      <EgoPanel id={detail.entity.id} />
+      <EgoPanel id={detail.entity.id} search={search} />
       <h2>Findings ({detail.findings.length})</h2>
       {detail.findings.length === 0 ? (
         <p className="muted">None.</p>
@@ -223,7 +286,8 @@ function EntityView({ id }: { id: string }) {
 
 /** The code explorer: a summary of the last scan, or one entity or finding (`?id=`). */
 export function ExplorePage() {
-  const { id } = useSearch({ from: '/explore' });
+  const search = useSearch({ from: '/explore' });
+  const { id } = search;
   const state = useExploreIndex();
 
   if (state.kind === 'loading') return <p role="status">Loading the last scan…</p>;
@@ -253,12 +317,12 @@ export function ExplorePage() {
   if (id.startsWith('find:')) {
     const finding = state.index.findings.find((f) => f.id === id);
     return finding ? (
-      <FindingView f={finding} />
+      <FindingView f={finding} entities={state.index.entities} search={search} />
     ) : (
       <p role="alert" className="callout">
         The finding <code>{id}</code> is not in the last scan.
       </p>
     );
   }
-  return <EntityView id={id} />;
+  return <EntityView id={id} search={search} />;
 }
