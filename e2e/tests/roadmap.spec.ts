@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -121,4 +122,74 @@ test('search to entity to finding and back, with the view held in the URL', asyn
   await page.reload();
   await expect(page.getByLabel('Depth')).toHaveValue('2');
   await expect(page.getByLabel('Blast radius')).toBeChecked();
+});
+
+/** The part of the Cytoscape instance the explorer leaves on `.graph` that these tests use. */
+interface Collection<T> {
+  map<R>(each: (item: T) => R): R[];
+  some(test: (item: T) => boolean): boolean;
+  first(): T;
+}
+interface GraphNode {
+  id(): string;
+  position(axis: 'x' | 'y'): number;
+  emit(event: string): void;
+}
+interface Graph {
+  nodes(selector?: string): Collection<GraphNode>;
+}
+type GraphHost = Element & { __cy?: Graph };
+
+test('groups fold and expand from the URL, edges filter by kind and the layout survives a reload', async ({
+  page,
+}) => {
+  const positions = () =>
+    page.evaluate(() => {
+      const cy = (document.querySelector('.graph') as GraphHost | null)?.__cy;
+      return (
+        cy
+          ?.nodes()
+          .map((n): [string, number, number] => [
+            n.id(),
+            Math.round(n.position('x')),
+            Math.round(n.position('y')),
+          ]) ?? []
+      ).sort();
+    });
+  const hasBox = () =>
+    page.waitForFunction(
+      () =>
+        (document.querySelector('.graph') as GraphHost | null)?.__cy
+          ?.nodes()
+          .some((n) => n.id().startsWith('open:')) === true,
+    );
+
+  await page.goto('/explore?id=file%3Asrc%2Forders.ts&depth=2&collapse=directory');
+  await expect(page.getByText(/Grouped by directory/)).toBeVisible();
+  await expect(page.locator('.graph canvas').first()).toBeVisible();
+  const folded = await positions();
+  expect(folded.some(([id]) => id.startsWith('group:dir:src'))).toBe(true);
+
+  // Expanding a group puts its members in a box and the key in the URL; folding it takes it out.
+  await page.evaluate(() => {
+    const cy = (document.querySelector('.graph') as GraphHost | null)?.__cy;
+    cy?.nodes('[group]').first().emit('tap');
+  });
+  await expect(page).toHaveURL(/open=%5B%22dir%3Asrc%22%5D/);
+  await hasBox();
+  const expanded = await positions();
+  expect(expanded.length).toBeGreaterThan(folded.length);
+
+  // The layout is a function of the view: a reload draws the same picture.
+  await page.reload();
+  await hasBox();
+  expect(await positions()).toEqual(expanded);
+
+  // Hiding an edge kind is held in the URL and survives a reload and going back.
+  await page.getByLabel('static').uncheck();
+  await expect(page).toHaveURL(/skip=%5B%22static%22%5D/);
+  await page.reload();
+  await expect(page.getByLabel('static')).not.toBeChecked();
+  await page.goBack();
+  await expect(page.getByLabel('static')).toBeChecked();
 });

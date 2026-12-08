@@ -21,7 +21,7 @@ import {
 } from '@gpm/roadmap';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { exploreDetailOf, exploreEgoOf, exploreIndexOf } from './explore.js';
+import { egoView, exploreDetailOf, exploreEgoOf, exploreIndexOf } from './explore.js';
 import { staticResponse } from './static.js';
 
 export interface ServerOptions {
@@ -183,6 +183,7 @@ export async function startServer(options: ServerOptions): Promise<ServerHandle>
       c.req.query('id') ?? '',
       Number(c.req.query('depth') ?? 1),
       direction,
+      egoView(c.req.query('group'), c.req.query('open'), c.req.query('hide')),
     );
     if ('error' in ego) return c.json({ error: ego.error }, ego.status);
     return c.json(exploreEgo.parse(ego));

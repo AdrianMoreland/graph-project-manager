@@ -2,8 +2,10 @@ import type { ExploreEgo } from '@gpm/model';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import {
+  EDGE_KINDS,
   openEntity,
   withControls,
+  type Collapse,
   type EgoDirection,
   type ExploreSearch,
 } from '../lib/explore-search.js';
@@ -18,6 +20,21 @@ const DIRECTION_LABEL: Record<Direction, string> = {
   both: 'both ways',
   in: 'what uses it',
   out: 'what it uses',
+};
+
+const COLLAPSE_LABEL: Record<Collapse | 'auto', string> = {
+  auto: 'by package when large',
+  package: 'by package',
+  directory: 'by directory',
+  none: 'not at all',
+};
+
+const KIND_LABEL: Record<(typeof EDGE_KINDS)[number], string> = {
+  static: 'static',
+  dynamic: 'dynamic',
+  reexport: 're-export',
+  'type-only': 'type-only',
+  framework: 'framework',
 };
 
 function sideOf(layer: number): string {
@@ -42,6 +59,9 @@ export function EgoPanel({
   const depth = search.depth ?? 1;
   const direction: Direction = search.dir ?? 'both';
   const showBlast = search.blast === true;
+  const skip = search.skip ?? [];
+  const openKey = (search.open ?? []).join(',');
+  const skipKey = skip.join(',');
   const setControls = (change: Parameters<typeof withControls>[1]) =>
     void navigate({
       to: '/explore',
@@ -53,7 +73,11 @@ export function EgoPanel({
   useEffect(() => {
     const abort = new AbortController();
     setState({ kind: 'loading' });
-    fetchExploreEgo(id, depth, direction, abort.signal)
+    fetchExploreEgo(id, depth, direction, abort.signal, {
+      ...(search.collapse ? { collapse: search.collapse } : {}),
+      ...(openKey ? { open: openKey.split(',') } : {}),
+      ...(skipKey ? { skip: skipKey.split(',') } : {}),
+    })
       .then((ego) => setState({ kind: 'ready', ego }))
       .catch((error: unknown) => {
         if (abort.signal.aborted) return;
@@ -63,7 +87,7 @@ export function EgoPanel({
         });
       });
     return () => abort.abort();
-  }, [id, depth, direction]);
+  }, [id, depth, direction, search.collapse, openKey, skipKey]);
 
   const blast = state.kind === 'ready' ? state.ego.blast : null;
   const layers =
@@ -74,7 +98,7 @@ export function EgoPanel({
   return (
     <section aria-labelledby="ego">
       <h2 id="ego">Graph</h2>
-      <p className="filters">
+      <div className="filters">
         <label>
           Depth{' '}
           <select value={depth} onChange={(e) => setControls({ depth: Number(e.target.value) })}>
@@ -98,6 +122,32 @@ export function EgoPanel({
             ))}
           </select>
         </label>{' '}
+        <label>
+          Group{' '}
+          <select
+            value={search.collapse ?? 'auto'}
+            onChange={(e) => setControls({ collapse: e.target.value as Collapse | 'auto' })}
+          >
+            {(Object.keys(COLLAPSE_LABEL) as (Collapse | 'auto')[]).map((c) => (
+              <option key={c} value={c}>
+                {COLLAPSE_LABEL[c]}
+              </option>
+            ))}
+          </select>
+        </label>{' '}
+        <fieldset className="kinds">
+          <legend>Edges shown</legend>
+          {EDGE_KINDS.map((k) => (
+            <label key={k}>
+              <input
+                type="checkbox"
+                checked={!skip.includes(k)}
+                onChange={() => setControls({ toggleKind: k })}
+              />{' '}
+              {KIND_LABEL[k]}{' '}
+            </label>
+          ))}
+        </fieldset>{' '}
         {blast !== null && (
           <label>
             <input
@@ -108,7 +158,7 @@ export function EgoPanel({
             Blast radius
           </label>
         )}
-      </p>
+      </div>
       {state.kind === 'loading' && <p role="status">Drawing the graph…</p>}
       {state.kind === 'error' && (
         <p role="alert" className="callout">
@@ -122,7 +172,10 @@ export function EgoPanel({
             {state.ego.depth} {state.ego.depth === 1 ? 'hop' : 'hops'}. What uses it is on the left,
             what it uses on the right; dashed lines are type-only imports.
             {state.ego.collapsed
-              ? ' Over 300 entities: collapsed by package (dashed boxes, count in brackets).'
+              ? ` Grouped ${state.ego.groupBy === 'directory' ? 'by directory' : 'by package'} (dashed boxes, count in brackets); select a group to expand it, and the box around an expanded group to fold it.`
+              : ''}
+            {skip.length > 0
+              ? ` Hidden edge kinds: ${skip.map((k) => KIND_LABEL[k]).join(', ')}.`
               : ''}
             {showBlast ? ' Double borders mark files in the blast radius.' : ''}
             {marked ? ' Heavy accent lines mark the imports the finding names.' : ''}
@@ -132,6 +185,7 @@ export function EgoPanel({
             showBlast={showBlast}
             {...(marked ? { marked } : {})}
             onSelect={(next) => void navigate({ to: '/explore', search: linkTo(next) })}
+            onToggleGroup={(group) => setControls({ toggleOpen: group })}
           />
           <details>
             <summary>The graph as a list ({state.ego.nodes.length})</summary>
@@ -143,7 +197,7 @@ export function EgoPanel({
                     .filter((n) => n.layer === layer)
                     .map((n) => (
                       <li key={n.id}>
-                        {n.type === 'group' || n.id === state.ego.focus ? (
+                        {n.group !== undefined || n.id === state.ego.focus ? (
                           <code>{n.label}</code>
                         ) : (
                           <Link to="/explore" search={linkTo(n.id)}>
@@ -161,6 +215,11 @@ export function EgoPanel({
           {showBlast && blast && (
             <>
               <h3>Blast radius</h3>
+              {skip.length > 0 && (
+                <p className="note">
+                  The blast radius follows every import, whatever edge filter is set.
+                </p>
+              )}
               <p>
                 A change here can reach {blast.files.length}{' '}
                 {blast.files.length === 1 ? 'file' : 'files'} in {blast.packages.length}{' '}

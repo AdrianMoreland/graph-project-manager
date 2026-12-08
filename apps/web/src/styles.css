@@ -230,3 +230,14 @@ kbd {
   margin-right: 0.25rem;
   color: var(--muted, inherit);
 }
+
+.filters fieldset.kinds {
+  display: inline;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.filters fieldset.kinds legend {
+  display: inline;
+  padding: 0 0.4em 0 0;
+}

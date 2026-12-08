@@ -34,4 +34,44 @@ describe('explore search params', () => {
     );
     expect(withControls({ id: 'a' }, { blast: true })).toEqual({ id: 'a', blast: true });
   });
+
+  it('parses grouping, expanded groups and hidden edge kinds, and drops what it does not know', () => {
+    expect(
+      parseExploreSearch({
+        id: 'a',
+        collapse: 'directory',
+        open: ['dir:b', 'dir:a', 'dir:b', 3],
+        skip: ['type-only', 'bogus', 'dynamic'],
+      }),
+    ).toEqual({
+      id: 'a',
+      collapse: 'directory',
+      open: ['dir:a', 'dir:b'],
+      skip: ['dynamic', 'type-only'],
+    });
+    expect(parseExploreSearch({ collapse: 'folder', open: [], skip: ['bogus'] })).toEqual({});
+  });
+
+  it('carries grouping and hidden kinds to the next entity, but not expanded groups', () => {
+    expect(
+      openEntity({ id: 'a', collapse: 'package', open: ['pkg:x'], skip: ['dynamic'] }, 'b'),
+    ).toEqual({ id: 'b', collapse: 'package', skip: ['dynamic'], trail: ['a'] });
+  });
+
+  it('toggles groups and edge kinds, and starts a new grouping folded', () => {
+    const one = withControls({ id: 'a' }, { toggleOpen: 'pkg:x' });
+    expect(one.open).toEqual(['pkg:x']);
+    expect(withControls(one, { toggleOpen: 'pkg:x' })).toEqual({ id: 'a' });
+    const hidden = withControls({ id: 'a' }, { toggleKind: 'type-only' });
+    expect(hidden.skip).toEqual(['type-only']);
+    expect(withControls(hidden, { toggleKind: 'dynamic' }).skip).toEqual(['dynamic', 'type-only']);
+    expect(withControls(hidden, { toggleKind: 'type-only' })).toEqual({ id: 'a' });
+    expect(withControls({ ...one, collapse: 'package' }, { collapse: 'directory' })).toEqual({
+      id: 'a',
+      collapse: 'directory',
+    });
+    expect(withControls({ id: 'a', collapse: 'package' }, { collapse: 'auto' })).toEqual({
+      id: 'a',
+    });
+  });
 });

@@ -65,8 +65,12 @@ export async function fetchExploreEgo(
   depth: number,
   direction: 'out' | 'in' | 'both',
   signal?: AbortSignal,
+  view: { collapse?: string; open?: readonly string[]; skip?: readonly string[] } = {},
 ): Promise<ExploreEgo> {
   const query = new URLSearchParams({ id, depth: String(depth), direction });
+  if (view.collapse) query.set('group', view.collapse);
+  if (view.open?.length) query.set('open', view.open.join(','));
+  if (view.skip?.length) query.set('hide', view.skip.join(','));
   const parsed = exploreEgo.safeParse(await getJson(`/api/explore/ego?${query}`, signal));
   if (!parsed.success) throw new Error('The server sent the ego graph in an unexpected shape');
   return parsed.data;

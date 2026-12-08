@@ -20,16 +20,21 @@ export function EgoGraphView({
   showBlast,
   marked,
   onSelect,
+  onToggleGroup,
 }: {
   ego: ExploreEgo;
   showBlast: boolean;
   /** Entities a finding names: they and the edges between them are drawn heavier, in the accent. */
   marked?: ReadonlySet<string>;
   onSelect: (id: string) => void;
+  /** A folded group was tapped (expand it) or the box around an expanded group (fold it). */
+  onToggleGroup: (group: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const select = useRef(onSelect);
   select.current = onSelect;
+  const toggle = useRef(onToggleGroup);
+  toggle.current = onToggleGroup;
 
   useEffect(() => {
     if (!container.current) return;
@@ -48,8 +53,11 @@ export function EgoGraphView({
             focus: n.id === ego.focus ? 'yes' : 'no',
             blast: blast.has(n.id) ? 'yes' : 'no',
             marked: marked?.has(n.id) ? 'yes' : 'no',
+            ...(n.group !== undefined ? { group: n.group } : {}),
+            ...(n.parent !== undefined ? { parent: n.parent } : {}),
           },
-          position: { x: n.x, y: n.y },
+          // The box around an expanded group takes its size from its members.
+          ...(n.id.startsWith('open:') ? {} : { position: { x: n.x, y: n.y } }),
         })),
         ...ego.edges.map((e) => ({
           data: {
@@ -81,6 +89,19 @@ export function EgoGraphView({
           },
         },
         { selector: 'node[type = "group"]', style: { 'border-style': 'dashed' } },
+        {
+          selector: ':parent',
+          style: {
+            'text-valign': 'top',
+            'background-opacity': 0.06,
+            'background-color': line,
+            padding: '14px',
+            width: 'auto',
+            height: 'auto',
+          },
+        },
+        { selector: 'node.near', style: { 'border-color': accent, 'border-width': 3 } },
+        { selector: 'edge.near', style: { 'line-color': accent, 'target-arrow-color': accent } },
         {
           selector: 'node[blast = "yes"]',
           style: { 'border-color': accent, 'border-style': 'double', 'border-width': 4 },
@@ -116,11 +137,26 @@ export function EgoGraphView({
       minZoom: 0.1,
       maxZoom: 2.5,
     });
+    // Selection feedback comes first and is synchronous: the node and its neighbourhood are
+    // highlighted before the router moves to the next entity (the 100 ms target in ADR 0009).
     cy.on('tap', 'node', (event) => {
-      const id = String(event.target.id());
-      if (!id.startsWith('group:') && id !== ego.focus) select.current(id);
+      const node = event.target;
+      const id = String(node.id());
+      cy.batch(() => {
+        cy.elements('.near').removeClass('near');
+        node.closedNeighborhood().addClass('near');
+      });
+      const group = node.data('group');
+      if (typeof group === 'string') toggle.current(group);
+      else if (id !== ego.focus) select.current(id);
     });
-    return () => cy.destroy();
+    // The instance is kept on the element so tests and the selection measurement can drive it.
+    const element = container.current as HTMLDivElement & { __cy?: cytoscape.Core };
+    element.__cy = cy;
+    return () => {
+      delete element.__cy;
+      cy.destroy();
+    };
   }, [ego, showBlast, marked]);
 
   return (

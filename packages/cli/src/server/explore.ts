@@ -1,5 +1,13 @@
 import type { Entity, ExploreDetail, ExploreEgo, ExploreEntity, ExploreIndex } from '@gpm/model';
-import { egoGraph, impactOf, neighborsOf, type Direction } from '@gpm/analysis';
+import {
+  EDGE_KINDS,
+  egoGraph,
+  impactOf,
+  neighborsOf,
+  type Direction,
+  type EdgeKind,
+  type EgoGroupBy,
+} from '@gpm/analysis';
 import { findingsTool, loadSnapshot, toMcpEdge, touches, type McpContext } from '../mcp/tools.js';
 
 /** What a person reads first for each kind of entity. */
@@ -78,17 +86,22 @@ export function exploreEgoOf(
   id: string,
   depth: number,
   direction: Direction,
+  view: { groupBy?: EgoGroupBy; open?: readonly string[]; hide?: readonly EdgeKind[] } = {},
 ): ExploreEgo | { error: string; status: 404 | 409 } {
   const loaded = loadSnapshot(ctx);
   if ('error' in loaded) return { error: loaded.error, status: 409 };
   const byId = new Map(loaded.snapshot.entities.map((e) => [e.id, e]));
   if (!byId.has(id)) return { error: `${id} is not in the snapshot`, status: 404 };
   const d = Math.min(3, Math.max(1, Number.isInteger(depth) ? depth : 1));
-  const g = egoGraph(loaded.snapshot, id, { depth: d, direction });
+  const g = egoGraph(loaded.snapshot, id, { depth: d, direction, ...view });
   const groupLabel = (group: string) => {
     const pkg = byId.get(group);
-    return pkg ? entityLabel(pkg) : group;
+    return pkg ? entityLabel(pkg) : group.startsWith('dir:') ? group.slice(4) : group;
   };
+  // An expanded group is drawn as a compound node around its members.
+  const openGroups = new Map<string, number>();
+  for (const n of g.nodes)
+    if (n.parent) openGroups.set(n.parent, (openGroups.get(n.parent) ?? 0) + 1);
   const blast =
     id.startsWith('file:') || id.startsWith('pkg:') ? impactOf(loaded.snapshot, [id]) : undefined;
   return {
@@ -97,25 +110,40 @@ export function exploreEgoOf(
     depth: d,
     direction,
     collapsed: g.collapsed,
+    groupBy: g.groupBy,
     entities: g.entities,
     relationships: g.relationships,
-    nodes: g.nodes.map((n) => {
-      const e = byId.get(n.id);
-      return {
-        id: n.id,
-        type: n.group !== undefined ? 'group' : (e?.type ?? 'unknown'),
-        label:
-          n.group !== undefined
-            ? `${groupLabel(n.group)} (${n.members})`
-            : e
-              ? entityLabel(e)
-              : n.id,
-        layer: n.layer,
-        x: n.x,
-        y: n.y,
-        members: n.members,
-      };
-    }),
+    nodes: [
+      ...[...openGroups].sort().map(([key, members]) => ({
+        id: `open:${key}`,
+        type: 'group',
+        label: groupLabel(key),
+        layer: 0,
+        x: 0,
+        y: 0,
+        members,
+        group: key,
+      })),
+      ...g.nodes.map((n) => {
+        const e = byId.get(n.id);
+        return {
+          id: n.id,
+          type: n.group !== undefined ? 'group' : (e?.type ?? 'unknown'),
+          label:
+            n.group !== undefined
+              ? `${groupLabel(n.group)} (${n.members})`
+              : e
+                ? entityLabel(e)
+                : n.id,
+          layer: n.layer,
+          x: n.x,
+          y: n.y,
+          members: n.members,
+          ...(n.group !== undefined ? { group: n.group } : {}),
+          ...(n.parent !== undefined ? { parent: `open:${n.parent}` } : {}),
+        };
+      }),
+    ],
     edges: g.edges,
     blast: blast
       ? {
@@ -125,4 +153,20 @@ export function exploreEgoOf(
         }
       : null,
   };
+}
+
+/** The grouping, expanded groups and hidden edge kinds of an ego request, from its query parameters; unknown values are ignored. */
+export function egoView(
+  group: string | undefined,
+  open: string | undefined,
+  hide: string | undefined,
+): { groupBy?: EgoGroupBy; open?: string[]; hide?: EdgeKind[] } {
+  const out: { groupBy?: EgoGroupBy; open?: string[]; hide?: EdgeKind[] } = {};
+  if (group === 'package' || group === 'directory' || group === 'none') out.groupBy = group;
+  if (open) out.open = open.split(',').filter((k) => k !== '');
+  const kinds = (hide ?? '')
+    .split(',')
+    .filter((k): k is EdgeKind => (EDGE_KINDS as readonly string[]).includes(k));
+  if (kinds.length > 0) out.hide = kinds;
+  return out;
 }

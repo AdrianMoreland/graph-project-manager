@@ -27,9 +27,11 @@ export {
   EGO_COLUMN,
   EGO_MAX_ROWS,
   EGO_ROW,
+  EDGE_KINDS,
+  edgeKindOf,
   egoGraph,
   rankedLayout,
 } from './ego.js';
-export type { EgoEdge, EgoGraph, EgoNode, EgoOptions } from './ego.js';
+export type { EdgeKind, EgoEdge, EgoGraph, EgoGroupBy, EgoNode, EgoOptions } from './ego.js';
 export { impactOf, neighborsOf, resolveId, shortestPath } from './queries.js';
 export type { Direction, Impact } from './queries.js';
