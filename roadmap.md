@@ -890,7 +890,7 @@ detail: full
   - accept: entity, depth, direction, blast radius and matrix cell are URL search params, so reload and back restore the view; breadcrumbs show the path taken; a finding opens on the graph with its edges marked and lists its evidence as file and lines; the e2e suite covers search to entity to finding to back
   - verify: cmd `pnpm --filter @gpm/web test`
   - verify: cmd `pnpm test:e2e`
-- [ ] **M13.5** Dense-graph handling: collapse by package or directory, edge filtering, stable layout seed · P2 · M
+- [x] **M13.5** Dense-graph handling: collapse by package or directory, edge filtering, stable layout seed · P2 · M
   - depends: M13.2
   - accept: compound nodes collapse and expand by package or directory; edges filter by kind (static, dynamic, re-export, type-only, framework edges); the layout is deterministic across reloads; selecting a node responds within 100 ms on the Goldilocks snapshot collapsed by package, measured and written into ADR 0009
   - verify: cmd `pnpm --filter @gpm/web test`
