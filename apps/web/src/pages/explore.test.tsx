@@ -24,7 +24,7 @@ function detail(): ExploreDetail {
         id: 'imports:a',
         type: 'imports',
         from: FILE,
-        to: 'file:apps/api/src/pricing.ts',
+        to: FILE,
         origin: 'observed',
         assurance: 'deterministic',
         typeOnly: false,
@@ -59,6 +59,8 @@ function detail(): ExploreDetail {
 function withNamingTask(data: ReturnType<typeof fixtureResponse>) {
   const task = data.roadmap.milestones[0]!.tasks[0]!;
   task.accept = 'splits `apps/api/src/orders.ts` and `ghost/missing.ts`';
+  task.verify = [{ kind: 'file', path: 'apps/api/src/orders.ts' }];
+  task.title = `${task.title} for \`apps/api/src/orders.ts\``;
   return data;
 }
 
@@ -117,7 +119,7 @@ describe('explore page', () => {
     expect(await screen.findByRole('heading', { name: 'apps/api/src/orders.ts' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Uses (1)' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Used by (1)' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'apps/api/src/pricing.ts' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'apps/api/src/orders.ts' })).toBeTruthy();
     expect(screen.getByText('line 3')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Findings (1)' })).toBeTruthy();
     expect(await screen.findByText(/3 entities, 2 relationships/)).toBeTruthy();
@@ -133,10 +135,25 @@ describe('explore page', () => {
   it("links a task's known names to their pages and leaves unknown names as text", async () => {
     serve(fixtureIndex());
     open('/tasks/M0.1');
-    const link = await screen.findByRole('link', { name: 'apps/api/src/orders.ts' });
+    const link = (await screen.findAllByRole('link', { name: 'apps/api/src/orders.ts' }))[0]!;
     expect(link.getAttribute('href')).toContain(encodeURIComponent(FILE));
     expect(screen.queryByRole('link', { name: 'ghost/missing.ts' })).toBeNull();
     expect(screen.getByText('ghost/missing.ts')).toBeTruthy();
+  });
+
+  it('links a backticked name in the task title and a verify file path', async () => {
+    serve(fixtureIndex());
+    open('/tasks/M0.1');
+    const heading = await screen.findByRole('heading', { level: 1 });
+    expect(
+      (await within(heading).findByRole('link', { name: 'apps/api/src/orders.ts' })).getAttribute(
+        'href',
+      ),
+    ).toContain(encodeURIComponent(FILE));
+    const check = screen.getByText(/file exists:/).closest('li')!;
+    expect(
+      within(check).getByRole('link', { name: 'apps/api/src/orders.ts' }).getAttribute('href'),
+    ).toContain(encodeURIComponent(FILE));
   });
 
   it('says so when an entity is not in the scan', async () => {

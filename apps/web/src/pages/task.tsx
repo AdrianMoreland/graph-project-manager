@@ -171,7 +171,7 @@ export function TaskView({ data, taskId }: { data: RoadmapResponse; taskId: stri
         <Link to="/">← Roadmap</Link>
       </p>
       <h1>
-        {task.id} <Inline text={task.title} />
+        {task.id} <LinkedInline text={task.title} entities={entities} />
       </h1>
       <p>
         <span className="tag">{taskStateLabel(task)}</span>
