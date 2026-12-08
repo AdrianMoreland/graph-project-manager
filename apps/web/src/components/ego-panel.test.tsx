@@ -4,9 +4,11 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  useSearch,
 } from '@tanstack/react-router';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { parseExploreSearch } from '../lib/explore-search.js';
 import { fixtureEgo } from '../test-fixtures.js';
 import { EgoPanel } from './ego-panel.js';
 import { shortLabel } from './ego-graph-view.js';
@@ -48,17 +50,22 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-function renderPanel() {
-  const rootRoute = createRootRoute({ component: () => <EgoPanel id={FOCUS} /> });
+function Host() {
+  const search = useSearch({ from: '/explore' });
+  return <EgoPanel id={FOCUS} search={search} />;
+}
+
+function renderPanel(url = `/explore?id=${encodeURIComponent(FOCUS)}`) {
+  const rootRoute = createRootRoute();
   const explore = createRoute({
     getParentRoute: () => rootRoute,
     path: '/explore',
-    validateSearch: (s: Record<string, unknown>) => ({ id: String(s.id ?? '') }),
-    component: () => null,
+    validateSearch: parseExploreSearch,
+    component: Host,
   });
   const router = createRouter({
     routeTree: rootRoute.addChildren([explore]),
-    history: createMemoryHistory({ initialEntries: ['/'] }),
+    history: createMemoryHistory({ initialEntries: [url] }),
   });
   render(<RouterProvider router={router} />);
   return router;
@@ -92,6 +99,63 @@ describe('EgoPanel', () => {
     await vi.waitFor(() => expect(calls.at(-1)).toContain('depth=3&direction=in'));
   });
 
+  it('holds depth, direction and blast radius in the URL and restores them', async () => {
+    const router = renderPanel();
+    await screen.findByText(/3 entities/);
+    fireEvent.change(screen.getByLabelText('Depth'), { target: { value: '2' } });
+    await vi.waitFor(() => expect(router.state.location.search).toMatchObject({ depth: 2 }));
+    fireEvent.change(screen.getByLabelText('Show'), { target: { value: 'out' } });
+    await vi.waitFor(() => expect(router.state.location.search).toMatchObject({ dir: 'out' }));
+    fireEvent.click(await screen.findByLabelText('Blast radius'));
+    await vi.waitFor(() =>
+      expect(router.state.location.search).toEqual({
+        id: FOCUS,
+        depth: 2,
+        dir: 'out',
+        blast: true,
+      }),
+    );
+    router.history.back();
+    await vi.waitFor(() => expect(router.state.location.search).not.toHaveProperty('blast'));
+  });
+
+  it('starts from the controls in the URL', async () => {
+    renderPanel(`/explore?id=${encodeURIComponent(FOCUS)}&depth=3&dir=in&blast=true`);
+    await vi.waitFor(() => expect(calls[0]).toContain('depth=3&direction=in'));
+    expect(((await screen.findByLabelText('Blast radius')) as HTMLInputElement).checked).toBe(true);
+    expect((screen.getByLabelText('Depth') as HTMLSelectElement).value).toBe('3');
+  });
+
+  it('marks the edges a finding names, in the graph and the list', async () => {
+    const rootRoute = createRootRoute();
+    const explore = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/explore',
+      validateSearch: parseExploreSearch,
+      component: () => (
+        <EgoPanel
+          id={FOCUS}
+          search={{ id: FOCUS }}
+          marked={new Set([FOCUS, 'file:apps/api/src/pricing.ts'])}
+        />
+      ),
+    });
+    render(
+      <RouterProvider
+        router={createRouter({
+          routeTree: rootRoute.addChildren([explore]),
+          history: createMemoryHistory({ initialEntries: ['/explore'] }),
+        })}
+      />,
+    );
+    await screen.findByText(/3 entities/);
+    const edge = last()?.elements.find(
+      (e) => e.data['id'] === `${FOCUS}->file:apps/api/src/pricing.ts`,
+    );
+    expect(edge?.data['marked']).toBe('yes');
+    expect(screen.getAllByText('in this finding')).toHaveLength(2);
+  });
+
   it('marks and lists the blast radius when asked', async () => {
     renderPanel();
     await screen.findByText(/3 entities/);
@@ -101,7 +165,7 @@ describe('EgoPanel', () => {
         .map((e) => e.data['id']);
     expect(marked()).toEqual([]);
     fireEvent.click(screen.getByLabelText('Blast radius'));
-    expect(marked()).toEqual(['file:apps/api/src/main.ts']);
+    await vi.waitFor(() => expect(marked()).toEqual(['file:apps/api/src/main.ts']));
     expect(screen.getByText(/can reach 1 file in 1 package/)).toBeTruthy();
   });
 
@@ -114,7 +178,10 @@ describe('EgoPanel', () => {
     expect(within(list).getByRole('link', { name: 'apps/api/src/pricing.ts' })).toBeTruthy();
     created.tap?.({ target: { id: () => 'file:apps/api/src/pricing.ts' } });
     await vi.waitFor(() =>
-      expect(router.state.location.search).toEqual({ id: 'file:apps/api/src/pricing.ts' }),
+      expect(router.state.location.search).toEqual({
+        id: 'file:apps/api/src/pricing.ts',
+        trail: [FOCUS],
+      }),
     );
   });
 

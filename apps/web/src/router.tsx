@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter, Outlet } from '@tanstack/react-router';
+import { parseExploreSearch } from './lib/explore-search.js';
 import { ExplorePage } from './pages/explore.js';
 import { GraphPage } from './pages/graph.js';
 import { OverviewPage } from './pages/overview.js';
@@ -33,8 +34,7 @@ const graphRoute = createRoute({
 const exploreRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/explore',
-  validateSearch: (search: Record<string, unknown>): { id?: string } =>
-    typeof search.id === 'string' && search.id !== '' ? { id: search.id } : {},
+  validateSearch: parseExploreSearch,
   component: ExplorePage,
 });
 

@@ -217,3 +217,16 @@ kbd {
   background: var(--tag);
   border-left-color: var(--accent);
 }
+
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+}
+.crumbs li + li::before {
+  content: '›';
+  margin-right: 0.25rem;
+  color: var(--muted, inherit);
+}

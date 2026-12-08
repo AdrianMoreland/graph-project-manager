@@ -885,7 +885,7 @@ detail: full
   - depends: M13.1
   - accept: a matrix page with packages or top folders on both axes, counts per cell, keyboard navigation and no colour-only encoding; selecting a cell lists the import edges behind it with file, lines and import kind; a cycle cell is marked with a word and a symbol as well as the accent
   - verify: cmd `pnpm --filter @gpm/web test`
-- [ ] **M13.4** Selection held in the URL; breadcrumbs; finding to graph to file navigation · P2 · M
+- [x] **M13.4** Selection held in the URL; breadcrumbs; finding to graph to file navigation · P2 · M
   - depends: M13.2
   - accept: entity, depth, direction, blast radius and matrix cell are URL search params, so reload and back restore the view; breadcrumbs show the path taken; a finding opens on the graph with its edges marked and lists its evidence as file and lines; the e2e suite covers search to entity to finding to back
   - verify: cmd `pnpm --filter @gpm/web test`
